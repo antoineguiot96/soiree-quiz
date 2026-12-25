@@ -1,0 +1,12 @@
+{
+  "name": "soiree-quiz",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/peer-entry.mjs --bundle --minify --format=esm --charset=utf8 --outfile=peer.mjs && esbuild src/hub.mjs --bundle --minify --format=esm --target=es2022 --charset=utf8 --external:../peer.mjs --outfile=hub.js && sed -i 's#\"../peer.mjs\"#\"./peer.mjs\"#' hub.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "peerjs": "^1.5.5"
+  }
+}

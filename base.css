@@ -1,0 +1,12 @@
+@font-face{font-family:Shrikhand;src:url(fonts/shrikhand.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Bricolage;src:url(fonts/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{--mur:#F8B8C8;--mur2:#F29DB2;--cafe:#3A1712;--spritz:#F2541B;--cobalt:#2746C7;--lait:#FFF6EC;--beurre:#FFC933;--menthe:#4FA36B}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--mur);color:var(--cafe);font-family:Bricolage,system-ui,sans-serif;font-weight:500;line-height:1.35}
+h1,h2,.disp{font-family:Shrikhand,Georgia,serif;font-weight:400;line-height:1.05;text-wrap:balance}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:focus-visible{outline:4px solid var(--cobalt);outline-offset:3px}
+.cup{display:block;width:100%;height:auto;overflow:visible}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}

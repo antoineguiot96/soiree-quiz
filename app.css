@@ -1,0 +1,55 @@
+body{min-height:100dvh;padding:max(18px,env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
+body.offline::before{content:"Connexion perdue, on réessaie…";position:fixed;inset:0 0 auto;background:var(--cafe);color:var(--lait);text-align:center;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;z-index:9;font-weight:700}
+h1{font-size:2.6rem;color:var(--cobalt)}
+h2{font-size:1.9rem}
+p{font-size:1.08rem}
+.stack{display:grid;gap:18px}
+.mid{min-height:72dvh;display:grid;align-content:center;justify-items:center;text-align:center;gap:16px}
+.mid .cup{width:150px}
+.b{border:3px solid var(--cafe);background:var(--lait);border-radius:16px;padding:15px 18px;font-weight:700;font-size:1.12rem;width:100%;min-height:56px}
+.b:active{transform:translateY(2px)}
+.b.go{background:var(--cobalt);color:#fff}
+.b.sm{width:auto;min-height:44px;padding:8px 14px;font-size:1rem}
+.b:disabled{opacity:.45}
+.lnk{background:none;border:0;text-decoration:underline;padding:12px;font-weight:600;font-size:1.05rem}
+input[type=text],input[type=password],textarea{width:100%;border:3px solid var(--cafe);border-radius:12px;background:#fff;padding:13px 14px;font-size:1.15rem;font-weight:600}
+textarea{min-height:120px;resize:vertical}
+label{font-weight:700;display:grid;gap:7px}
+.pick{display:grid;grid-template-columns:130px 1fr;gap:16px;align-items:center}
+.rows{display:grid;gap:10px}
+.rows .b{padding:10px;min-height:48px;font-size:1rem}
+.opts{display:grid;gap:12px}
+.opts.many{grid-template-columns:1fr 1fr}
+.o{border:3px solid var(--cafe);background:var(--lait);border-radius:16px;padding:14px 16px;min-height:66px;font-weight:700;font-size:1.15rem;text-align:left;display:flex;align-items:center;gap:12px;width:100%;overflow-wrap:anywhere}
+.duel .o{min-height:130px;font-size:1.5rem;justify-content:center;text-align:center}
+.duel .o:nth-child(1){background:var(--cobalt);color:#fff}
+.duel .o:nth-child(2){background:var(--beurre)}
+.many .o{padding:8px 10px;font-size:1.05rem;min-height:62px}
+.many .cup{width:38px;flex:none}
+.o.sel{outline:5px solid var(--spritz);outline-offset:2px}
+.o.dim{opacity:.38}
+.o.ok{background:var(--menthe)!important;color:#fff!important}
+.q{font-weight:800;font-size:1.55rem;line-height:1.15;text-wrap:balance}
+.photo{width:100%;max-height:34dvh;object-fit:contain;border-radius:10px;border:3px solid var(--cafe);background:var(--lait)}
+.bar{height:14px;border:3px solid var(--cafe);border-radius:9px;background:var(--lait);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--spritz);transform-origin:left}
+.top{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.1rem}
+.top .cup{width:44px;flex:none}.top b{margin-left:auto}
+.note{background:var(--mur2);border-radius:12px;padding:12px 14px;font-weight:600}
+.err{color:#A3122F;font-weight:800;min-height:1.4em}
+.gain{font-family:Shrikhand;font-size:4rem;color:var(--cobalt);line-height:1}
+#host{margin-top:34px;border-top:3px solid var(--cafe);padding-top:18px}
+#host:empty{display:none}
+#host .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#host .row span{flex:1;font-weight:700;min-width:90px}
+#host details{border:3px solid var(--cafe);border-radius:12px;padding:10px 14px}
+summary{font-weight:700;padding:6px 0;cursor:pointer}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--menthe);border:2px solid var(--cafe);margin-right:6px}
+.dot.off{background:transparent}
+.w{background:var(--lait);border:3px solid var(--cafe);border-radius:14px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+.w b{display:block;margin-top:6px}
+.duel .o:nth-child(2){background:var(--spritz);color:#fff}
+.o.sel{outline-color:var(--cafe)}
+body.hosting{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+#host .nx{position:fixed;z-index:5;left:max(18px,calc(50vw - 242px));right:max(18px,calc(50vw - 242px));bottom:calc(14px + env(safe-area-inset-bottom));width:auto;font-size:1.25rem;min-height:64px}
+#host .nx:disabled{opacity:1;background:var(--mur2);color:var(--cafe)}
