@@ -1,6 +1,6 @@
-import { $, esc, ROUND, cup, put, fmt, shots, shot } from './common.js';
+import { $, esc, ROUND, cup, put, fmt, shots, shot } from './common.js?v=2';
 import qrcode from './qrcode.mjs';
-import { attach, listen, room, hostCode, getPhoto } from './hub.js';
+import { attach, listen, room, hostCode, secret, getPhoto } from './hub.js?v=2';
 const tv = $('#tv'), gate = $('#gate');
 let S = null, net = null, key = '', shown = false, wi = 0, wT = 0, lastTick = 0, seen = new Set(), t1;
 
@@ -19,7 +19,7 @@ const snd = {
 /* ---------- Démarrage ---------- */
 const here = new URL('.', location.href).href;
 const qr = (text) => { const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(text))); q.make(); return q.createSvgTag({ cellSize: 4, margin: 12, scalable: true }); };
-gate.innerHTML = `<h1>Les 30 ans de Margot</h1><div class="gx"><div class="qr">${qr(`${here}antoine.html#c=${room}&h=${hostCode}`)}</div><div><p><b>Antoine, scanne ce code avec ton GSM.</b><br>Il devient ta télécommande, et tu peux y préparer les questions, les photos et le wifi.</p><p>Ne montre pas cet écran aux invités.</p><p id="st" role="status">Mise en relation…</p><button>Afficher l’écran des invités</button></div></div>`;
+gate.innerHTML = `<h1>Les 30 ans de Margot</h1><div class="gx"><div class="qr">${qr(`${here}antoine.html#c=${room}&k=${secret}&h=${hostCode}`)}</div><div><p><b>Antoine, scanne ce code avec ton GSM.</b><br>Il devient ta télécommande, et tu peux y préparer les questions, les photos et le wifi.</p><p>Ne montre pas cet écran aux invités.</p><p id="st" role="status">Mise en relation…</p><button>Afficher l’écran des invités</button></div></div>`;
 $('button', gate).onclick = () => {
   ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
   document.documentElement.requestFullscreen?.().catch(() => {});
@@ -68,7 +68,7 @@ function view() {
   switch (S.phase) {
     case 'lobby': {
       const w = S.wifi.ssid, e = (s) => s.replace(/([\\;,:"])/g, '\\$1');
-      const link = `${here}?c=${S.code}`;
+      const link = `${here}#c=${S.code}&k=${secret}`;
       return `<div class="lobby ${w ? 'two' : ''}"><div class="qrs">${w ? `<div class="qr">${qr(`WIFI:T:${S.wifi.pass ? 'WPA' : 'nopass'};S:${e(w)};P:${e(S.wifi.pass)};;`)}1. Rejoignez le wifi<small>${esc(w)}</small></div>` : ''}<div class="qr">${qr(link)}${w ? '2. ' : ''}Ouvrez le jeu<small>Code de la partie : ${esc(S.code)}</small></div></div>
         <div><h1>Les 30 ans de Margot</h1><p style="font-size:2.6rem;margin-top:1.6rem">${S.margot.here ? 'Margot est là.' : 'On attend Margot.'} ${S.players.length ? `${S.players.length} ${S.players.length > 1 ? 'tasses posées' : 'tasse posée'} sur l’étagère.` : 'Scannez, choisissez votre tasse et posez-la sur l’étagère.'}</p></div></div>
         <div class="rank lob">${rowsOf(S.players, S.players.length > 20 ? 14 : 10).map((r) => `<div class="shelf ${S.players.length > 20 ? 'n14' : 'r7'}">${r.map((p) => who(p, p.on ? '' : 'off')).join('')}</div>`).join('')}</div>`;

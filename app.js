@@ -1,13 +1,16 @@
-import { $, esc, store, shot, ROUND, cup, N, randomCup, connect, put, fmt } from './common.js';
+import { $, esc, store, shot, ROUND, cup, N, randomCup, connect, put, fmt } from './common.js?v=2';
 
 const HOST = /antoine/.test(location.pathname);
 const key = HOST ? 'm30-antoine' : 'm30-joueur';
 const url = new URLSearchParams(location.search);
 if (url.get('c')) store.set('m30-code', url.get('c'));
 const h = new URLSearchParams(location.hash.slice(1));
-if (h.get('h')) { store.set('m30-host', h.get('h')); store.set('m30-code', h.get('c')); history.replaceState(null, '', location.pathname); }
-let code = (url.get('c') || store.get('m30-code') || '').toUpperCase();
-let hostCode = store.get('m30-host') || '', lost = !code;
+const VISIT = h.get('c') ? { code: h.get('c'), key: h.get('k'), host: h.get('h') } : {};
+if (VISIT.code) { store.set('m30-code', VISIT.code); store.set('m30-cle', VISIT.key); if (VISIT.host) { store.set('m30-host', VISIT.host); history.replaceState(null, '', location.pathname); } }
+let code = (VISIT.code || url.get('c') || store.get('m30-code') || '').toUpperCase();
+const cle = VISIT.key || store.get('m30-cle') || '';
+let essais = 0;
+let hostCode = VISIT.host || store.get('m30-host') || '', lost = !code;
 let token = store.get(key), S = null, door = null, err = '', offset = 0;
 let pick = null, sureMargot = false, myCup = randomCup(), revealAt = 0, lastKey = '', busy = false, armed = '';
 const app = $('#app'), host = $('#host'), write = $('#write');
@@ -17,11 +20,12 @@ const ERR = {
   name: 'Écris ton prénom.', taken: 'Ce prénom est déjà pris. Ajoute une initiale.', margot: 'Margot est déjà connectée sur un autre GSM.', full: 'La partie est complète.',
 };
 const net = connect({
-  room: () => code,
+  room: () => code, secret: () => cle,
+  status(n) { essais = n; if (!S && !door) draw(); },
   hello: () => ({ token, code, host: HOST ? hostCode : undefined }),
   on(m) {
     if (m.t === 'photo') return draw();
-    if (m.t === 'nopeer') { if (S || door) return; lost = true; err = 'Partie introuvable. Vérifie que la TV est allumée, ou retape le code.'; return draw(); }
+    if (m.t === 'nopeer') { if (S || door || (cle && essais < 1)) return; lost = !cle; err = 'Partie introuvable. Vérifie que la TV est allumée, ou retape le code.'; return draw(); }
     if (lost) { lost = false; err = ''; }
     if (m.t === 'state') {
       const k = m.phase + (m.q?.id ?? '');
@@ -54,10 +58,10 @@ const codeForm = () => `<div class="stack"><h1>Les 30 ans de Margot</h1><p>Scann
     <label>Code de la partie<input id="gc" type="text" maxlength="5" autocomplete="off" autocapitalize="characters"></label><p class="err">${err}</p><button class="b go" data-a="code">Continuer</button></div>`;
 function screen() {
   if (lost) return keep('code', codeForm());
-  if (HOST && !S?.isHost && !(door && hostCode)) return keep('login', `<div class="stack"><h1>Bonjour Antoine</h1><p>Entre ton code animateur pour piloter la partie depuis ce GSM.</p>
+  if (HOST && !S?.isHost && !hostCode) return keep('login', `<div class="stack"><h1>Bonjour Antoine</h1><p>Entre ton code animateur pour piloter la partie depuis ce GSM.</p>
     <label>Code animateur<input id="hc" type="text" autocomplete="off" autocapitalize="off"></label><p class="err">${err}</p><button class="b go" data-a="login">Entrer</button></div>`);
   if (S && (S.me || S.isMargot)) return S.isMargot ? margot() : player();
-  if (!door) return mid('<p>Connexion…</p>');
+  if (!door) return free(mid(`${cup([5, 6, 0], .3)}<h2>Connexion à la TV…</h2><p>${essais ? 'C’est plus long que prévu. Vérifie que la page de la TV est ouverte et que ton GSM a internet. On continue d’essayer.' : 'Quelques secondes.'}</p>`));
   if (!door.open) return keep('code', codeForm());
   if (sureMargot) return `<div class="mid"><h1>C’est bien toi, Margot ?</h1><p>Tu verras chaque question avant tout le monde. Tes réponses deviennent les bonnes réponses.</p><p class="err">${err}</p><button class="b go" data-a="margot">Oui, c’est moi</button><button class="lnk" data-a="notmargot">Non, je suis là pour jouer</button></div>`;
   return keep('join', `<div class="stack"><h1>${HOST ? 'Tu joues aussi' : 'Les 30 ans de Margot'}</h1>
@@ -190,6 +194,7 @@ document.addEventListener('click', (e) => {
   })[a]?.();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.target.blur(); $('.b.go', app)?.click(); } });
+draw();
 (function tick() {
   if (S?.phase === 'open') { const i = $('[data-end]'); if (i) i.style.transform = `scaleX(${Math.max(0, Math.min(1, (S.q.end - Date.now()) / S.q.total))})`; }
   requestAnimationFrame(tick);

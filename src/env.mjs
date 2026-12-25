@@ -6,5 +6,6 @@ kv.setJSON = kv.set;
 const rnd = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x & 31]).join('');
 export const room = (await kv.get('room')) ?? rnd(5); await kv.set('room', room);
 export const hostCode = (await kv.get('host')) ?? rnd(8).toLowerCase(); await kv.set('host', hostCode);
+export const secret = (await kv.get('secret')) ?? rnd(20); await kv.set('secret', secret);
 globalThis.process ??= { env: {} }; process.env.HOST_CODE = hostCode; process.env.ROOM = room;
 navigator.storage?.persist?.().catch(() => {});

@@ -1,3 +1,4 @@
+import { vault, mqtt, BROKERS } from './relay.mjs';
 import { Peer } from './peer.mjs';
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -45,47 +46,80 @@ ${S.cat ? `<g fill="${fill > 0.3 ? '#FFF6EC' : '#3A1712'}"><circle cx="35" cy="5
 }
 export const randomCup = () => [N.shape, N.color, N.motif].map((n) => Math.floor(Math.random() * n));
 
-/* ---------- Connexion à la page de la TV : se rétablit seule ---------- */
-export function connect({ hello, on, room }) {
-  let peer, conn, delay = 700, hb, limit, last = 0, n = 0;
+/* ---------- Connexion à la page de la TV ----------
+   En direct d'abord ; si rien après quelques secondes, par le relais chiffré. Le premier prêt gagne. */
+export function connect({ hello, on, room, secret, status = () => {} }) {
+  let gen = 0, link = null, delay = 700, hb, limit, again, stops = [], last = 0, n = 0, turn = 0, fails = 0;
   const wait = new Map(), asked = new Set();
-  const isOpen = () => !!conn?.open;
   const api = {
-    raw: (d) => { if (isOpen()) { conn.send(d); return true; } return false; },
+    raw: (d) => !!link && link(d) !== false,
     send: (m) => api.raw(JSON.stringify(m)), rehello: () => api.send({ t: 'hello', ...hello() }),
-    restart: () => { delay = 700; go(); },
+    restart: () => { delay = 700; fails = 0; go(); },
     photo: (id) => { if (!asked.has(id) && api.raw({ op: 'get', id, small: 1 })) asked.add(id); },
-    upload: (host, full, small) => new Promise((ok, ko) => { const k = ++n; const t = setTimeout(() => { wait.delete(k); ko(); }, 45000); wait.set(k, (id) => { clearTimeout(t); id ? ok(id) : ko(); }); if (!api.raw({ op: 'put', n: k, host, full, small })) ko(); }),
+    upload: (host, full, small) => new Promise((ok, ko) => { const k = ++n; const t = setTimeout(() => { wait.delete(k); ko(); }, 60000); wait.set(k, (id) => { clearTimeout(t); id ? ok(id) : ko(); }); if (!api.raw({ op: 'put', n: k, host, full, small })) ko(); }),
   };
-  const drop = (me) => {
-    if (me !== peer) return;
-    clearInterval(hb); clearTimeout(limit); peer = conn = null; me.destroy(); document.body.classList.add('offline');
-    setTimeout(() => { if (!peer) go(); }, delay); delay = Math.min(4000, delay * 1.5);
+  const stop = () => { clearInterval(hb); clearTimeout(limit); clearTimeout(again); link = null; const l = stops; stops = []; l.forEach((f) => { try { f(); } catch {} }); };
+  const drop = (g) => {
+    if (g !== gen) return;
+    stop(); gen++; fails++; document.body.classList.add('offline'); status(fails);
+    again = setTimeout(go, delay); delay = Math.min(4000, delay * 1.5);
+  };
+  const ready = (g, how, send, others) => {
+    if (g !== gen || link) return false;
+    clearTimeout(limit); others(); link = send; last = Date.now(); delay = 700; fails = 0;
+    try { sessionStorage.setItem('m30-voie', how); } catch {}
+    document.body.classList.remove('offline'); document.body.dataset.voie = how; api.rehello();
+    hb = setInterval(() => { api.send({ t: 'ping' }); if (Date.now() - last > 18000) drop(g); }, 6000);
+    return true;
+  };
+  const take = (d) => {
+    last = Date.now();
+    if (typeof d === 'string') { const m = JSON.parse(d); if (m.t !== 'pong') on(m); }
+    else if (d.op === 'photo') { shots.set(d.id, URL.createObjectURL(new Blob([d.b], { type: 'image/jpeg' }))); on({ t: 'photo' }); }
+    else if (d.op === 'put') { wait.get(d.n)?.(d.id); wait.delete(d.n); }
   };
   function go() {
-    clearInterval(hb); clearTimeout(limit); const old = peer; peer = null; old?.destroy();
+    stop(); const g = ++gen; asked.clear();
     if (!room()) return;
-    const me = peer = new Peer(window.PEER_OPTS); asked.clear();
-    limit = setTimeout(() => drop(me), 15000);
-    me.on('error', (e) => { if (me !== peer) return; if (e.type === 'peer-unavailable') on({ t: 'nopeer' }); if (!isOpen()) drop(me); });
-    me.on('open', () => {
-      if (me !== peer || conn) return;
-      const k = conn = me.connect('margot30-' + room(), { reliable: true });
-      k.on('open', () => {
-        clearTimeout(limit); last = Date.now(); delay = 700; document.body.classList.remove('offline'); api.rehello();
-        hb = setInterval(() => { api.send({ t: 'ping' }); if (Date.now() - last > 18000) drop(me); }, 6000);
+    let missing = 0, voie; try { voie = sessionStorage.getItem('m30-voie'); } catch {}
+    const nope = () => { if (++missing === (secret() ? 2 : 1) && g === gen && !link) { on({ t: 'nopeer' }); drop(g); } };
+    limit = setTimeout(() => { nope(); drop(g); }, 16000);
+    let offP = () => {}, offR = () => {};
+    stops.push(() => offP(), () => offR());
+    try {
+      const me = new Peer(window.PEER_OPTS); let told = false; offP = () => me.destroy();
+      me.on('error', () => { if (g !== gen) return; if (link) { if (document.body.dataset.voie === 'direct') drop(g); } else if (!told) { told = true; nope(); } });
+      me.on('open', () => {
+        if (g !== gen || link) return;
+        const k = me.connect('margot30-' + room(), { reliable: true });
+        k.on('open', () => { if (!ready(g, 'direct', (d) => { if (!k.open) return false; k.send(d); }, () => offR())) me.destroy(); });
+        k.on('data', (d) => { if (g === gen) take(d); });
+        const end = () => { if (link && document.body.dataset.voie === 'direct') drop(g); };
+        k.on('close', end); k.on('error', end);
       });
-      k.on('data', (d) => {
-        last = Date.now();
-        if (typeof d === 'string') { const m = JSON.parse(d); if (m.t !== 'pong') on(m); }
-        else if (d.op === 'photo') { shots.set(d.id, URL.createObjectURL(new Blob([d.b], { type: 'image/jpeg' }))); on({ t: 'photo' }); }
-        else if (d.op === 'put') { wait.get(d.n)?.(d.id); wait.delete(d.n); }
+    } catch { nope(); }
+    if (!secret() || !globalThis.crypto?.subtle) return;
+    const late = setTimeout(async () => {
+      const v = await vault(secret()); if (g !== gen || link) return;
+      const cid = Math.random().toString(36).slice(2, 12), url = BROKERS[turn++ % BROKERS.length];
+      let q = Promise.resolve(), inq = Promise.resolve(), knock;
+      const post = (head, bins) => { q = q.then(async () => m.send(v.topic + '/h', await v.seal({ cid, ...head }, bins))).catch(() => {}); };
+      const m = mqtt(url, `${v.topic}/c/${cid}`, {
+        onopen: () => { post({ k: 'open' }); knock = setInterval(() => post({ k: 'open' }), 2500); },
+        onclose: () => { clearInterval(knock); if (g === gen && (!link || document.body.dataset.voie === 'relais')) { if (link) drop(g); else nope(); } },
+        onmsg: (b) => { inq = inq.then(async () => {
+          const { head, bins } = await v.open(b); if (g !== gen) return;
+          if (head.k === 'ok') { clearInterval(knock); ready(g, 'relais', (d) => { if (typeof d === 'string') post({ k: 's', d }); else { const { full, small, ...r } = d; full ? post({ k: 'o', d: r }, [full, small]) : post({ k: 'o', d }); } }, () => offP()); }
+          else if (head.k === 'lost') drop(g);
+          else if (head.k === 's') take(head.d); else if (head.k === 'o') take({ ...head.d, b: bins[0] });
+        }).catch(() => {}); },
       });
-      k.on('close', () => drop(me)); k.on('error', () => drop(me));
-    });
+      offR = () => { clearInterval(knock); if (link && document.body.dataset.voie === 'relais') post({ k: 'bye' }); setTimeout(() => m.close(), 150); };
+    }, voie === 'relais' ? 0 : 2500);
+    stops.push(() => clearTimeout(late));
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && peer) { if (Date.now() - last > 16000 && isOpen()) { delay = 100; drop(peer); } else api.send({ t: 'ping' }); } });
-  go();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (link && Date.now() - last > 16000) { delay = 100; drop(gen); } else api.send({ t: 'ping' }); });
+  setTimeout(go, 0);
   return api;
 }
 /* Photos déjà reçues ; un carré vide tient la place en attendant. */

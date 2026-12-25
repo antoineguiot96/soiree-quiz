@@ -205,7 +205,7 @@ function changed() {
   bT = setTimeout(() => {
     bT = null;
     for (const c of clients) if (c.tv || c.pid || c.margot || c.host) send(c, viewFor(c));
-  }, 30);
+  }, 80);
 }
 const sendConfig = (c) => send(c, { t: 'config', cfg });
 

@@ -1,8 +1,8 @@
-import { $, esc, store, shot, ROUND, connect } from './common.js';
+import { $, esc, store, shot, ROUND, connect } from './common.js?v=2';
 const p = $('#p'); let hostCode = store.get('m30-host') || '', cfg = null, dirty = false, net = null;
 function gate(msg = '') {
   p.innerHTML = `<div class="stack"><h1>Préparation</h1><p>Les questions, les photos et le wifi. Laisse la page de la TV ouverte sur l’ordinateur : c’est elle qui garde tout.</p><label>Code animateur<input id="hc" type="text" autocomplete="off" autocapitalize="off" value="${esc(hostCode)}"></label><p class="err">${msg}</p><button class="b go" id="in">Ouvrir</button></div>`;
-  $('#in').onclick = () => { hostCode = $('#hc').value.trim(); store.set('m30-host', hostCode); net ? net.rehello() : (net = connect({ room: () => store.get('m30-code'), hello: () => ({ host: hostCode, prepa: true }), on })); };
+  $('#in').onclick = () => { hostCode = $('#hc').value.trim(); store.set('m30-host', hostCode); net ? net.rehello() : (net = connect({ room: () => store.get('m30-code'), secret: () => store.get('m30-cle') || '', hello: () => ({ host: hostCode, prepa: true }), on })); };
 }
 gate();
 function on(m) {

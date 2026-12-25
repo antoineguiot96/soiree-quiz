@@ -1,8 +1,9 @@
 // Fait tourner la partie dans la page de la TV et relie les GSM en direct (WebRTC).
-import { kv, room, hostCode } from './env.mjs';
+import { kv, room, hostCode, secret } from './env.mjs';
+import { vault, mqtt, BROKERS } from '../relay.mjs';
 import server from './server.mjs';
 import { Peer } from '../peer.mjs';
-export { room, hostCode };
+export { room, hostCode, secret };
 export const getPhoto = (id, small) => kv.get((small ? 'thumb/' : 'photo/') + id);
 
 export function attach(out) {
@@ -19,10 +20,16 @@ async function extra(d, reply) {
   }
 }
 let peer, wait;
-export function listen(status) {
+const up = new Set();
+export function listen(tell) {
+  const mark = (k, ok) => { ok ? up.add(k) : up.delete(k); tell(up.size ? 'ok' : 'off'); };
+  relays(mark);
+  direct((st) => { if (st === 'double') tell('double'); else mark('direct', st === 'ok'); });
+}
+function direct(status) {
   clearTimeout(wait); peer?.destroy();
   peer = new Peer('margot30-' + room, window.PEER_OPTS);
-  const me = peer, again = (ms) => { clearTimeout(wait); wait = setTimeout(() => listen(status), ms); };
+  const me = peer, again = (ms) => { clearTimeout(wait); wait = setTimeout(() => direct(status), ms); };
   me.on('open', () => status('ok'));
   // Le service de mise en relation peut couper : les GSM déjà reliés restent connectés.
   me.on('disconnected', () => { if (me === peer && !me.destroyed) { status('off'); setTimeout(() => { if (me === peer && !me.destroyed && me.disconnected) me.reconnect(); }, 2000); } });
@@ -33,6 +40,37 @@ export function listen(status) {
     c.on('data', (d) => { if (typeof d === 'string') a?.recv(d); else if (d && a) extra(d, reply).catch(console.error); });
     c.on('close', () => a?.close()); c.on('error', () => a?.close());
   });
+}
+/* Le relais : chaque GSM y a son numéro (cid). */
+async function relays(mark) {
+  const v = await vault(secret);
+  for (const url of BROKERS) {
+    const guests = new Map(); let inq = Promise.resolve();
+    const dial = () => {
+      const m = mqtt(url, v.topic + '/h', {
+        onopen: () => mark(url, true),
+        onclose: () => { mark(url, false); for (const g of guests.values()) g.a.close(); guests.clear(); setTimeout(dial, 3000); },
+        onmsg: (b) => { inq = inq.then(async () => {
+          const { head, bins } = await v.open(b), { cid } = head; let g = guests.get(cid);
+          if (head.k === 'open') {
+            if (!g) {
+              let q = Promise.resolve();
+              const post = (h, bs) => { q = q.then(async () => m.send(`${v.topic}/c/${cid}`, await v.seal(h, bs))).catch(() => {}); };
+              g = { post }; guests.set(cid, g);
+              g.reply = (d) => { if (typeof d === 'string') post({ k: 's', d }); else { const { b, ...r } = d; post({ k: 'o', d: r }, b ? [b] : []); } };
+              g.a = attach(g.reply); g.a.onend(() => { if (guests.get(cid) === g) { guests.delete(cid); post({ k: 'lost' }); } });
+            }
+            return g.post({ k: 'ok' });
+          }
+          if (!g) { if (head.k !== 'bye') m.send(`${v.topic}/c/${cid}`, await v.seal({ k: 'lost' })); return; }
+          if (head.k === 'bye') { guests.delete(cid); g.a.close(); }
+          else if (head.k === 's') g.a.recv(head.d);
+          else if (head.k === 'o') extra(bins.length ? { ...head.d, full: bins[0], small: bins[1] } : head.d, g.reply).catch(console.error);
+        }).catch(() => {}); },
+      });
+    };
+    dial();
+  }
 }
 addEventListener('pagehide', () => peer?.destroy());
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
