@@ -8,10 +8,13 @@ export const store = {
 };
 export const ROUND = {
   duel: { name: 'Ceci ou cela', rule: 'Deux choix, douze secondes. Devinez ce que Margot préfère.' },
+  libre: { name: 'La vraie réponse', rule: 'Une seule réponse est de Margot. Les autres sont inventées.' },
   qcm: { name: 'Que va-t-elle répondre ?', rule: 'Margot a déjà répondu en secret. Mettez-vous à sa place.' },
   photo: { name: 'Photos souvenirs', rule: 'Regardez bien la photo, puis choisissez.' },
   qui: { name: 'Qui de nous ?', rule: 'La réponse est dans la pièce. Margot a choisi l’un de vous.' },
 };
+
+export const TAG = { jeunesse: 'Sa jeunesse', etudes: 'Ses études', travail: 'Son travail', famille: 'Sa famille', privee: 'Sa vie privée' };
 
 /* ---------- Tasses ---------- */
 export const COLORS = ['#2746C7', '#F2541B', '#FFC933', '#4FA36B', '#8E3B8C', '#FFF6EC', '#D92B4B', '#5CB8D6'];

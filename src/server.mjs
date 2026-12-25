@@ -7,15 +7,20 @@ import * as seed from './questions.mjs';
 
 
 /* ---------- Constantes ---------- */
-const ROUNDS = ['duel', 'qcm', 'photo', 'qui'];
-const SECONDS = { duel: 12, qcm: 20, photo: 20, qui: 25 };
-const POINTS = { duel: 60, qcm: 100, photo: 100, qui: 100 };
+const ROUNDS = ['duel', 'libre', 'qcm', 'photo', 'qui'];
+const SECONDS = { duel: 12, qcm: 20, libre: 25, photo: 20, qui: 25 };
+const POINTS = { duel: 60, qcm: 100, libre: 100, photo: 100, qui: 100 };
 const MAX_PLAYERS = 40;
 
 const str = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const TAGS = ['jeunesse', 'etudes', 'travail', 'famille', 'privee'];
+const norm = (s) => s.normalize('NFD').replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
+const tidy = (s) => { s = str(s, 45).replace(/[.\s]+$/, ''); return s.charAt(0).toUpperCase() + s.slice(1); };
+const shuffle = (l) => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = randomInt(i + 1); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 const withId = (q) => ({ id: randomUUID(), ...q });
 
 const defaultConfig = () => ({
+  v: 3,
   main: seed.main.map(withId),
   reserve: seed.reserve.map(withId),
   photos: [],
@@ -28,6 +33,11 @@ const newGame = () => ({
 });
 
 let cfg = (await store.get('config', { type: 'json' })) ?? defaultConfig();
+if (cfg.v !== 3) {
+  const mine = (l) => l.filter((q) => !seed.old.includes(q.text));
+  cfg = { ...cfg, v: 3, main: [...seed.main.map(withId), ...mine(cfg.main)], reserve: [...seed.reserve.map(withId), ...mine(cfg.reserve)] };
+  await store.setJSON('config', cfg);
+}
 let game = (await store.get('game', { type: 'json' })) ?? newGame();
 
 /* ---------- Sauvegarde ---------- */
@@ -81,6 +91,7 @@ function ask() {
     cur.options = ps.map((p) => p.name);
     cur.cups = ps.map((p) => p.cup);
   }
+  if (q.type === 'libre') cur.options = [];
   game.cur = cur;
   if (q.type === 'photo') {
     cur.truth = q.truth;
@@ -141,8 +152,9 @@ function next() {
 
 function pass() {
   // Margot passe : une question de réserve prend la place, sans trace visible.
-  const type = game.cur.q.type;
-  const i = game.reserve.findIndex((q) => q.type === type);
+  const { type, tag } = game.cur.q;
+  let i = game.reserve.findIndex((q) => q.type === type && q.tag === tag);
+  if (i < 0) i = game.reserve.findIndex((q) => q.type === type);
   if (i < 0) return advance();
   game.queue[game.qi] = game.reserve.splice(i, 1)[0];
   ask();
@@ -168,7 +180,8 @@ function viewFor(c) {
     v.round = { type: roundType, n: present.indexOf(roundType) + 1, of: present.length, q: game.qi - first + 1, total: same.length };
   }
   if (cur && (phase === 'open' || phase === 'reveal' || (phase === 'margot' && c.margot))) {
-    v.q = { id: cur.q.id, type: cur.q.type, text: cur.q.text, options: cur.options, cups: cur.cups, photo: cur.q.photo, total: cur.total };
+    v.q = { id: cur.q.id, type: cur.q.type, text: cur.q.text, options: cur.options, cups: cur.cups, photo: cur.q.photo, total: cur.total, tag: cur.q.tag };
+    if (phase === 'margot' && cur.q.type === 'libre') v.q.decoys = cur.q.options;
     if (phase === 'open') v.q.left = Math.max(0, cur.deadline - Date.now());
     if (phase === 'reveal') {
       v.q.truth = cur.truth;
@@ -212,14 +225,14 @@ const sendConfig = (c) => send(c, { t: 'config', cfg });
 /* ---------- Validation de la préparation ---------- */
 function cleanConfig(x) {
   const q = (l) => (Array.isArray(l) ? l : []).slice(0, 100).map((e) => {
-    const type = ['duel', 'qcm', 'qui'].includes(e?.type) ? e.type : 'qcm';
+    const type = ['duel', 'libre', 'qcm', 'qui'].includes(e?.type) ? e.type : 'qcm';
     return {
-      id: str(e?.id, 40) || randomUUID(), type, text: str(e?.text, 160),
-      options: type === 'qui' ? [] : (e?.options ?? []).map((o) => str(o, 70)).filter(Boolean).slice(0, type === 'duel' ? 2 : 4),
+      id: str(e?.id, 40) || randomUUID(), type, text: str(e?.text, 160), ...(type === 'libre' ? { tag: TAGS.includes(e?.tag) ? e.tag : 'jeunesse' } : {}),
+      options: type === 'qui' ? [] : (e?.options ?? []).map((o) => str(o, 70)).filter(Boolean).slice(0, type === 'duel' ? 2 : type === 'libre' ? 6 : 4),
     };
-  }).filter((e) => e.text && (e.type === 'qui' || e.options.length >= 2));
+  }).filter((e) => e.text && (e.type === 'qui' || e.options.length >= (e.type === 'libre' ? 3 : 2)));
   return {
-    main: q(x.main), reserve: q(x.reserve),
+    v: 3, main: q(x.main), reserve: q(x.reserve),
     photos: (Array.isArray(x.photos) ? x.photos : []).slice(0, 20).map((p) => {
       const raw = (p?.options ?? []).slice(0, 4).map((o) => str(o, 70));
       const good = raw[p?.truth] ?? '';
@@ -295,7 +308,14 @@ async function onMessage(c, m) {
     case 'truth': {
       if (!c.margot || game.phase !== 'margot' || m.q !== game.cur.q.id) return;
       if (m.pass) { pass(); return changed(); }
-      if (game.cur.q.type !== 'photo') {
+      if (game.cur.q.type === 'libre') {
+        const text = tidy(m.text), all = game.cur.q.options, same = (o) => norm(o) === norm(text);
+        if (!norm(text)) return;
+        const wanted = [...new Set(Array.isArray(m.d) ? m.d : [])].map((i) => all[i]).filter(Boolean);
+        const fakes = [...new Set([...wanted, ...shuffle(all)])].filter((o) => !same(o)).slice(0, 3);
+        game.cur.options = shuffle([text, ...fakes]);
+        game.cur.truth = game.cur.options.indexOf(text);
+      } else if (game.cur.q.type !== 'photo') {
         const ch = Number(m.c);
         if (!Number.isInteger(ch) || ch < 0 || ch >= game.cur.options.length) return;
         game.cur.truth = ch;

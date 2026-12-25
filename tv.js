@@ -1,6 +1,6 @@
-import { $, esc, ROUND, cup, put, fmt, shots, shot } from './common.js?v=2';
+import { $, esc, ROUND, TAG, cup, put, fmt, shots, shot } from './common.js?v=3';
 import qrcode from './qrcode.mjs';
-import { attach, listen, room, hostCode, secret, getPhoto } from './hub.js?v=2';
+import { attach, listen, room, hostCode, secret, getPhoto } from './hub.js?v=3';
 const tv = $('#tv'), gate = $('#gate');
 let S = null, net = null, key = '', shown = false, wi = 0, wT = 0, lastTick = 0, seen = new Set(), t1;
 
@@ -64,7 +64,7 @@ function draw() {
 const rowsOf = (l, n) => { const r = []; for (let i = 0; i < Math.max(1, l.length); i += n) r.push(l.slice(i, i + n)); return r; };
 function view() {
   const q = S.q;
-  const head = S.round ? `<div class="head"><span>${ROUND[S.round.type].name}</span><span>Question ${S.round.q} sur ${S.round.total}</span></div>` : '';
+  const head = S.round ? `<div class="head"><span>${ROUND[S.round.type].name}${q?.tag ? ` : ${TAG[q.tag].toLowerCase()}` : ''}</span><span>Question ${S.round.q} sur ${S.round.total}</span></div>` : '';
   switch (S.phase) {
     case 'lobby': {
       const w = S.wifi.ssid, e = (s) => s.replace(/([\\;,:"])/g, '\\$1');

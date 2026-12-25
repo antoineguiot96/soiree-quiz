@@ -1,4 +1,4 @@
-import { $, esc, store, shot, ROUND, cup, N, randomCup, connect, put, fmt } from './common.js?v=2';
+import { $, esc, store, shot, ROUND, TAG, cup, N, randomCup, connect, put, fmt } from './common.js?v=3';
 
 const HOST = /antoine/.test(location.pathname);
 const key = HOST ? 'm30-antoine' : 'm30-joueur';
@@ -100,7 +100,7 @@ function player() {
       if (Date.now() < revealAt) return free(`${head}${mid('<h2>Regarde la TV…</h2>')}`);
       const g = q.gains[p.id], v = q.votes[p.id];
       if (q.type === 'photo' && p.host) return free(`${head}${mid(`<p>La réponse était</p><h2>${esc(q.options[q.truth])}</h2>`)}`);
-      return free(`${head}${mid(g ? `<p>Bien vu !</p><div class="gain">+${g}</div><p>Tu es ${pos}.</p>` : `<h2>${v == null ? 'Pas de réponse à temps' : 'Raté !'}</h2><p>${q.type === 'photo' ? 'La réponse était' : 'Margot a choisi'} « ${esc(q.options[q.truth])} ».</p>`)}`);
+      return free(`${head}${mid(g ? `<p>Bien vu !</p><div class="gain">+${g}</div><p>Tu es ${pos}.</p>` : `<h2>${v == null ? 'Pas de réponse à temps' : 'Raté !'}</h2><p>${q.type === 'photo' ? 'La réponse était' : q.type === 'libre' ? 'Margot a répondu' : 'Margot a choisi'} « ${esc(q.options[q.truth])} ».</p>`)}`);
     }
     case 'scores': return free(mid(`${cup(p.cup, fill(p))}<h2>Tu es ${pos}</h2><p>${fmt(p.score)} points</p>`));
     case 'podium': return free(`<div class="stack">${head}<h1>${rank === 1 ? 'Tu gagnes !' : `Tu finis ${pos}`}</h1></div>`);
@@ -108,12 +108,22 @@ function player() {
   }
 }
 
+let fakes = null;
+const mix = (n) => [...Array(n).keys()].map((i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+const fakeList = () => fakes.d.map((i) => `<li>${esc(S.q.decoys[i])}</li>`).join('');
 function margot() {
   const q = S.q;
   switch (S.phase) {
     case 'lobby': return free(mid(`${cup([5, 6, 0], .3)}<h1>Bon anniversaire Margot</h1><p>Tu verras chaque question avant tout le monde. Réponds, ou passe : personne ne le saura.</p><p class="note">Garde ton écran pour toi.</p>`));
-    case 'round': return free(mid(`<h1>${ROUND[S.round.type].name}</h1><p>${S.round.type === 'photo' ? 'Des photos de toi arrivent. Courage.' : 'Réponds sincèrement, ils essaient de te deviner.'}</p>`));
+    case 'round': return free(mid(`<h1>${ROUND[S.round.type].name}</h1><p>${S.round.type === 'libre' ? 'Écris une vraie réponse, courte. Le jeu invente les autres et mélange le tout.' : S.round.type === 'photo' ? 'Des photos de toi arrivent. Courage.' : 'Réponds sincèrement, ils essaient de te deviner.'}</p>`));
     case 'margot': {
+      if (q.type === 'libre') {
+        if (fakes?.id !== q.id) fakes = { id: q.id, d: mix(q.decoys.length).slice(0, 3) };
+        return keep('libre' + q.id, `<div class="stack"><p class="note">Toi seule vois cette question.</p><p class="q">${esc(q.text)}</p>
+          <label>Ta vraie réponse<input id="mt" type="text" maxlength="45" autocomplete="off" enterkeyhint="done" placeholder="Deux à six mots"></label><p class="err"></p>
+          <div><p><b>Elle sera mélangée à ces réponses inventées :</b></p><ul id="dc">${fakeList()}</ul><button class="lnk" data-a="fakes">En proposer d’autres</button></div>
+          <button class="b go" data-a="libre">Je valide ma réponse</button><button class="b" data-a="pass">Je passe cette question</button></div>`);
+      }
       const ph = q.type === 'photo';
       return free(`<div class="stack"><p class="note">Toi seule vois cette question.</p>${q.photo ? `<img class="photo" src="${shot(q.photo, net.photo)}" alt="Photo souvenir">` : ''}<p class="q">${esc(q.text)}</p>
         ${ph ? '' : opts(q, (i) => pick == null ? '' : i === pick ? 'sel' : 'dim')}
@@ -184,6 +194,8 @@ document.addEventListener('click', (e) => {
     join() { join({ name: $('#nm').value, cup: myCup }); },
     ismargot() { sureMargot = true; form = ''; app._f = 0; draw(); }, notmargot() { sureMargot = false; form = ''; draw(); },
     margot() { join({ margot: true }); },
+    fakes() { const n = S.q.decoys.length, rest = mix(n).filter((i) => !fakes.d.includes(i)); fakes.d = [...rest, ...mix(n).filter((i) => !rest.includes(i))].slice(0, 3); $('#dc').innerHTML = fakeList(); },
+    libre() { const t = $('#mt').value.trim(); if (!t) { $('.err', app).textContent = 'Écris ta réponse, ou passe la question.'; return $('#mt').focus(); } if (!net.send({ t: 'truth', q: S.q.id, text: t, d: fakes.d })) $('.err', app).textContent = 'Connexion en cours, réessaie dans un instant.'; },
     truth() { busy = true; net.send({ t: 'truth', q: S.q.id, c: pick }); draw(); },
     pass() { busy = true; net.send({ t: 'truth', q: S.q.id, pass: true }); draw(); },
     word() { const t = $('#wt'); if (t.value.trim() && net.send({ t: 'word', text: t.value })) t.value = ''; },
@@ -193,7 +205,7 @@ document.addEventListener('click', (e) => {
     ok() { net.send({ t: 'okWord', id, ok: true }); }, no() { net.send({ t: 'okWord', id }); },
   })[a]?.();
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.target.blur(); $('.b.go', app)?.click(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.target.blur(); if (e.target.id !== 'mt') $('.b.go', app)?.click(); } });
 draw();
 (function tick() {
   if (S?.phase === 'open') { const i = $('[data-end]'); if (i) i.style.transform = `scaleX(${Math.max(0, Math.min(1, (S.q.end - Date.now()) / S.q.total))})`; }
@@ -203,3 +215,4 @@ draw();
 let lock; const wake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
 document.addEventListener('click', wake, { once: true });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && lock) wake(); });
+document.addEventListener('input', (e) => { if (e.target.id === 'mt') $('.err', app).textContent = ''; });
