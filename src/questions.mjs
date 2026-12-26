@@ -3,6 +3,8 @@ const duel = (text, a, b) => ({ type: 'duel', text, options: [a, b] });
 const qui = (text) => ({ type: 'qui', text, options: [] });
 const nombre = (text) => ({ type: 'nombre', text, options: [] });
 const defi = (text) => ({ type: 'defi', text, options: [] });
+// Défi pour deux : Margot désigne les deux personnes, la salle dit si c'est réussi.
+const choix = (text) => ({ type: 'choix', text, options: [] });
 // Question ouverte : Margot écrit sa réponse, « options » contient les fausses réponses.
 const libre = (tag, text, ...options) => ({ type: 'libre', tag, text, options });
 
@@ -40,6 +42,12 @@ export const main = [
   defi('Imiter Margot qui annonce : « Minous, j’ai une idée ! »'),
   defi('Vendre un paquet de poivrons à Margot, qui les déteste. Vingt secondes chacun.'),
   defi('Mimer Margot avant son premier café du matin.'),
+
+  choix('Chanter « Joyeux anniversaire » à Margot, un mot chacun à tour de rôle.'),
+  choix('Citer dix qualités de Margot en trente secondes, sans en répéter une.'),
+  choix('Servir un café imaginaire à Margot, comme dans un palace cinq étoiles.'),
+  choix('Jouer une scène de romantasy : l’un fait le dragon, l’autre l’héroïne.'),
+  choix('Garder son sérieux trente secondes pendant que Margot essaie de les faire rire.'),
 ];
 
 export const reserve = [
@@ -73,6 +81,11 @@ export const reserve = [
   defi('Raconter une romantasy inventée, en vingt secondes, avec un dragon.'),
   defi('Faire un compliment à Margot sans rire, pendant que l’autre essaie de vous faire rire.'),
   defi('Danser dix secondes comme Margot en fin de soirée.'),
+
+  choix('Faire deviner un film à Margot en le mimant à deux, en trente secondes.'),
+  choix('Inventer et déclamer le slogan du futur café de Margot.'),
+  choix('Danser comme deux robots qui découvrent le spritz.'),
+  choix('Raconter leur meilleur souvenir avec Margot, une phrase chacun.'),
 ];
 
 // Textes de la première version : retirés d'une préparation déjà enregistrée, les ajouts d'Antoine restent.

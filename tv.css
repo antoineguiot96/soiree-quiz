@@ -97,3 +97,35 @@ h1{font-size:7rem;color:var(--cobalt)}
 .rk em{font:400 1.15em/1 Shrikhand;width:1.7em;text-align:center;flex:none}.rk .cup{width:calc(var(--h) - 1.4rem);flex:none}
 .rk span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk b{min-width:2.9em;text-align:right}
 .rk u,.rk s{text-decoration:none;font-size:.8em;opacity:0;transition:opacity .5s .5s;white-space:nowrap}.rk s{color:var(--cobalt)}.rk.on u,.rk.on s{opacity:1}
+/* ---------- Volume ---------- */
+main{position:relative;z-index:1;perspective:150rem}
+.gl body,body.gl{background:var(--mur)}
+.gl .c3>svg{visibility:hidden}.c3{width:100%}
+.center .c3{width:24rem}.gl .center .c3{margin-top:3rem}
+.pod .c3{width:13rem;margin:0 auto}.pod .p1 .c3{width:19rem}.versus .c3{width:22rem;margin:0 auto}
+.nm .c3{width:6.5rem;flex:none}.ops.duel .nm .c3{width:9rem}.rk .c3{width:calc(var(--h) - 1.4rem);flex:none}
+.gl h1{text-shadow:0 .012em 0 #1d3698,0 .024em 0 #1b3290,0 .036em 0 #192e86,0 .048em 0 #172a7c,0 .06em 0 #152672,0 .1em .12em rgba(58,23,18,.35)}
+.gl .nb strong,.gl .versus b{text-shadow:0 .01em 0 #1d3698,0 .03em 0 #192e86,0 .05em 0 #152672,0 .09em .12em rgba(58,23,18,.35)}
+.gl .versus b{color:var(--cobalt)}
+.op,.qr svg,.rk,.g1{box-shadow:0 .45rem 0 var(--cafe)}
+.op{transform-style:preserve-3d;backface-visibility:hidden}
+.shelf::after,.plank{box-shadow:0 .5rem 0 #1f0b08,0 1.1rem 1.2rem rgba(58,23,18,.3)}.shelf.t::after{box-shadow:0 .5rem 0 #c9788c}
+.who span{position:relative;top:.35rem}
+.ph-open .op{animation:tip .55s cubic-bezier(.2,1.3,.4,1) backwards}.ph-open .op:nth-child(2){animation-delay:.09s}.ph-open .op:nth-child(3){animation-delay:.18s}.ph-open .op:nth-child(4){animation-delay:.27s}.ph-open .op:nth-child(n+5){animation-delay:.32s}
+.ph-open .q,.ph-scene .q{animation:near .6s cubic-bezier(.2,1,.3,1) backwards}
+.ph-open .body img{animation:swing .8s cubic-bezier(.2,1.2,.4,1) backwards}
+.ph-round h1,.ph-margot h1,.ph-podium>h1{animation:near .8s cubic-bezier(.2,1.2,.3,1) backwards}
+.op.ok{animation:turn .9s cubic-bezier(.3,1.2,.5,1)}
+.word{perspective:120rem;animation:swing 1s cubic-bezier(.2,1,.3,1)}
+.nb strong{animation:near .8s cubic-bezier(.2,1.4,.4,1)}
+.pod i{box-shadow:.8rem .5rem 0 #1f0b08}
+@keyframes tip{from{transform:rotateX(-95deg) translateY(4rem);opacity:0}}
+@keyframes near{from{transform:translateZ(60rem) rotateX(12deg);opacity:0}}
+@keyframes swing{from{transform:rotateY(70deg) translateX(-10rem);opacity:0}}
+@keyframes turn{from{transform:rotateX(0)}to{transform:rotateX(360deg)}}
+@media (prefers-reduced-motion:reduce){.op,.q,.word,h1{animation:none!important}}
+.shelf::after,.plank{box-shadow:0 .28rem 0 #1f0b08,0 .9rem 1rem rgba(58,23,18,.28)}.shelf.t::after{box-shadow:0 .28rem 0 #c9788c}
+.who span{top:.45rem}.rank:not(.lob) .who span{top:1.1rem}
+.ph-reveal .who.done{transform:translateY(-.7rem)}.ph-reveal .who.done span{transform:translateY(.7rem)}
+.ph-reveal .ops.duel .op{min-height:19.5rem}
+.who span{top:.75rem}.rank:not(.lob) .who span{top:1.7rem}

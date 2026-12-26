@@ -7,12 +7,13 @@ export const store = {
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
 };
 export const ROUND = {
-  duel: { name: 'Ceci ou cela', rule: 'Deux choix, douze secondes. Devinez ce que Margot préfère.' },
+  duel: { name: 'Ceci ou cela', rule: 'Deux choix. Devinez ce que Margot préfère.' },
   libre: { name: 'La vraie réponse', rule: 'Une seule réponse est de Margot. Les autres sont inventées.' },
   qcm: { name: 'Que va-t-elle répondre ?', rule: 'Margot a déjà répondu en secret. Mettez-vous à sa place.' },
   photo: { name: 'Photos souvenirs', rule: 'Regardez bien la photo, puis choisissez.' },
   nombre: { name: 'Le plus proche', rule: 'Tapez un nombre. Le plus proche de celui de Margot gagne.' },
   souvenir: { name: 'Qui a écrit ça ?', rule: 'L’un de vous a écrit ce souvenir. L’auteur gagne s’il vous trompe.' },
+  choix: { name: 'Les défis de Margot', rule: 'Margot découvre le défi et désigne deux personnes. La salle dit si c’est réussi.' },
   defi: { name: 'Le duel', rule: 'La TV tire deux joueurs au sort. Ils relèvent le défi, la salle vote.' },
   qui: { name: 'Qui de nous ?', rule: 'La réponse est dans la pièce. Margot a choisi l’un de vous.' },
 };

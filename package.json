@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/peer-entry.mjs --bundle --minify --format=esm --charset=utf8 --outfile=peer.mjs && esbuild src/hub.mjs --bundle --minify --format=esm --target=es2022 --charset=utf8 --external:../peer.mjs --external:../relay.mjs --outfile=hub.js && sed -i 's#\"../peer.mjs\"#\"./peer.mjs\"#; s#\"../relay.mjs\"#\"./relay.mjs\"#' hub.js"
+    "build": "esbuild src/peer-entry.mjs --bundle --minify --format=esm --charset=utf8 --outfile=peer.mjs && esbuild src/hub.mjs --bundle --minify --format=esm --target=es2022 --charset=utf8 --external:../peer.mjs --external:../relay.mjs --outfile=hub.js && sed -i 's#\"../peer.mjs\"#\"./peer.mjs\"#; s#\"../relay.mjs\"#\"./relay.mjs\"#' hub.js && esbuild src/scene.mjs --bundle --minify --format=esm --target=es2022 --charset=utf8 --legal-comments=none --external:../common.js --outfile=scene.js && sed -i 's#\"../common.js\"#\"./common.js?v=6\"#' scene.js"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "peerjs": "^1.5.5"
+    "peerjs": "^1.5.5",
+    "three": "^0.188.0"
   }
 }

@@ -7,10 +7,10 @@ import * as seed from './questions.mjs';
 
 
 /* ---------- Constantes ---------- */
-const ROUNDS = ['duel', 'libre', 'nombre', 'qcm', 'photo', 'souvenir', 'qui', 'defi'];
-const BARE = ['qui', 'nombre', 'defi']; // questions sans choix écrits d'avance
+const ROUNDS = ['duel', 'libre', 'nombre', 'choix', 'qcm', 'photo', 'souvenir', 'qui', 'defi'];
+const BARE = ['qui', 'nombre', 'defi', 'choix']; // questions sans choix écrits d'avance
 const MEMORIES = 5;
-const SECONDS = { duel: 12, qcm: 20, libre: 25, photo: 20, qui: 25, nombre: 25, souvenir: 30, defi: 15 };
+const SECONDS = { duel: 25, qcm: 40, libre: 45, photo: 40, qui: 45, nombre: 45, souvenir: 50, defi: 30, choix: 30 };
 const POINTS = { duel: 60, qcm: 100, libre: 100, photo: 100, qui: 100, souvenir: 100 };
 const MAX_PLAYERS = 40;
 
@@ -22,7 +22,7 @@ const shuffle = (l) => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { co
 const withId = (q) => ({ id: randomUUID(), ...q });
 
 const defaultConfig = () => ({
-  v: 4,
+  v: 5,
   main: seed.main.map(withId),
   reserve: seed.reserve.map(withId),
   photos: [],
@@ -37,11 +37,12 @@ const newGame = () => ({
 let cfg = (await store.get('config', { type: 'json' })) ?? defaultConfig();
 if (!cfg.v) {
   const mine = (l) => l.filter((q) => !seed.old.includes(q.text));
-  cfg = { ...cfg, v: 4, main: [...seed.main.map(withId), ...mine(cfg.main)], reserve: [...seed.reserve.map(withId), ...mine(cfg.reserve)] };
+  cfg = { ...cfg, v: 5, main: [...seed.main.map(withId), ...mine(cfg.main)], reserve: [...seed.reserve.map(withId), ...mine(cfg.reserve)] };
   await store.setJSON('config', cfg);
-} else if (cfg.v < 4) {
-  const extra = (l) => l.filter((q) => ['nombre', 'defi'].includes(q.type)).map(withId);
-  cfg = { ...cfg, v: 4, main: [...cfg.main, ...extra(seed.main)], reserve: [...cfg.reserve, ...extra(seed.reserve)] };
+} else if (cfg.v < 5) {
+  const types = cfg.v < 4 ? ['nombre', 'defi', 'choix'] : ['choix'];
+  const extra = (l) => l.filter((q) => types.includes(q.type)).map(withId);
+  cfg = { ...cfg, v: 5, main: [...cfg.main, ...extra(seed.main)], reserve: [...cfg.reserve, ...extra(seed.reserve)] };
   await store.setJSON('config', cfg);
 }
 let game = { ...newGame(), ...(await store.get('game', { type: 'json' })) };
@@ -96,6 +97,13 @@ function expand() {
   game.queue.splice(game.qi, 1, ...l.slice(0, MEMORIES));
   game.spare = l.slice(MEMORIES);
 }
+// Les personnes que Margot peut désigner : celles qui sont connectées.
+function pickList() {
+  const on = Object.values(game.players).filter((p) => online(p.id));
+  game.cur.pool = on.map((p) => p.id); game.cur.options = on.map((p) => p.name); game.cur.cups = on.map((p) => p.cup);
+  delete game.cur.duo;
+  return on.length >= 3;
+}
 function drawDuo() {
   const cur = game.cur, on = shuffle(Object.values(game.players).filter((p) => online(p.id)));
   if (on.length < 3) return false;
@@ -128,6 +136,7 @@ function ask() {
   }
   game.cur = cur;
   if (q.type === 'defi' && !drawDuo()) return advance();
+  if (q.type === 'choix' && !pickList()) return advance();
   if (q.type === 'photo') {
     cur.truth = q.truth;
     if (!cfg.vetPhotos) return open();
@@ -159,6 +168,12 @@ function reveal() {
   if (cur.q.type === 'nombre') {
     const gap = ([, a]) => Math.abs(a.c - cur.truth), steps = [...new Set(votes.map(gap))].sort((a, b) => a - b);
     for (const v of votes) give(v[0], gap(v) === 0 ? 150 : [100, 60, 30][steps.indexOf(gap(v))] ?? 0);
+    return;
+  }
+  if (cur.q.type === 'choix') {
+    const yes = votes.filter(([, a]) => a.c === 0).length;
+    cur.truth = yes * 2 >= votes.length ? 0 : 1;
+    for (const pid of cur.duo) give(pid, cur.truth ? 50 : 150);
     return;
   }
   if (cur.q.type === 'defi') {
@@ -240,7 +255,7 @@ function viewFor(c) {
     v.q = { id: cur.q.id, type: cur.q.type, text: cur.q.text, options: cur.options, cups: cur.cups, photo: cur.q.photo, total: cur.total, tag: cur.q.tag };
     if (phase === 'margot' && cur.q.type === 'libre') v.q.decoys = cur.q.options;
     if (cur.q.type === 'souvenir') { if (phase === 'margot') v.q.options = []; else v.q.own = !!c.pid && cur.q.author === c.pid; }
-    if (cur.duo) v.q.duo = cur.duo;
+    if (cur.duo) { v.q.duo = cur.duo; v.q.names = cur.duo.map((id) => game.players[id]?.name ?? 'Quelqu’un'); v.q.duoCups = cur.duo.map((id) => game.players[id]?.cup ?? [0, 0, 0]); }
     if (phase === 'open') v.q.left = Math.max(0, cur.deadline - Date.now());
     if (phase === 'reveal') {
       v.q.truth = cur.truth;
@@ -294,7 +309,7 @@ function cleanConfig(x) {
     };
   }).filter((e) => e.text && (BARE.includes(e.type) || e.options.length >= (e.type === 'libre' ? 3 : 2)));
   return {
-    v: 4, main: q(x.main), reserve: q(x.reserve),
+    v: 5, main: q(x.main), reserve: q(x.reserve),
     photos: (Array.isArray(x.photos) ? x.photos : []).slice(0, 20).map((p) => {
       const raw = (p?.options ?? []).slice(0, 4).map((o) => str(o, 70));
       const good = raw[p?.truth] ?? '';
@@ -361,7 +376,7 @@ async function onMessage(c, m) {
       if (left < -400) return;
       cur.answers[p.id] = { c: ch, left };
       const waiting = Object.values(game.players).filter((x) => eligible(x) && online(x.id) && !cur.answers[x.id]);
-      if (!waiting.length) {
+      if (waiting.length) armTimer(); else {
         clearTimer();
         timer = setTimeout(() => { reveal(); changed(); }, 900);
       }
@@ -381,6 +396,12 @@ async function onMessage(c, m) {
         const n = Number(m.c);
         if (m.c == null || !Number.isInteger(n) || n < 0 || n >= 1e7) return;
         game.cur.truth = n;
+      } else if (game.cur.q.type === 'choix') {
+        const { cur } = game, duo = [...new Set(Array.isArray(m.duo) ? m.duo : [])].map((i) => cur.pool[i]).filter((id) => game.players[id]);
+        if (duo.length !== 2) return;
+        cur.duo = duo; cur.options = ['Défi réussi', 'Défi raté']; delete cur.cups;
+        game.phase = 'scene';
+        return changed();
       } else if (game.cur.q.type === 'defi') {
         game.phase = 'scene';
         return changed();
@@ -417,7 +438,10 @@ async function onMessage(c, m) {
       if (['margot', 'scene', 'open'].includes(game.phase)) advance();
       return changed();
     case 'redraw':
-      if (game.phase === 'scene') drawDuo();
+      if (game.phase === 'scene') { if (game.cur.q.type === 'choix') { pickList(); game.phase = 'margot'; } else drawDuo(); }
+      return changed();
+    case 'more':
+      if (game.phase === 'open') { game.cur.deadline += 15000; game.cur.total += 15000; armTimer(); }
       return changed();
     case 'score': {
       const p = game.players[m.id];

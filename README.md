@@ -7,3 +7,5 @@ Un quiz où les invités jouent sur leur GSM et où tout s'affiche sur la TV.
 - `antoine.html` et `prepa.html` : la télécommande et la préparation.
 
 Après une modification dans `src`, lancer `npm install` puis `npm run build`.
+
+Le jeu utilise three.js et PeerJS (licence MIT), et les polices Shrikhand et Bricolage Grotesque (licence OFL). Si la 3D est trop lourde pour l'ordinateur, ouvrir `tv.html?3d=0`.
