@@ -1,4 +1,4 @@
-import { $, esc, store, shot, ROUND, TAG, connect } from './common.js?v=3';
+import { $, esc, store, shot, ROUND, TAG, connect } from './common.js?v=4';
 const p = $('#p'); let hostCode = store.get('m30-host') || '', cfg = null, dirty = false, net = null;
 function gate(msg = '') {
   p.innerHTML = `<div class="stack"><h1>Préparation</h1><p>Les questions, les photos et le wifi. Laisse la page de la TV ouverte sur l’ordinateur : c’est elle qui garde tout.</p><label>Code animateur<input id="hc" type="text" autocomplete="off" autocapitalize="off" value="${esc(hostCode)}"></label><p class="err">${msg}</p><button class="b go" id="in">Ouvrir</button></div>`;
@@ -14,9 +14,9 @@ function on(m) {
 }
 const status = (t) => { const s = $('#sv'); if (s) s.textContent = t; };
 const touch = () => { dirty = true; status('Enregistrer'); };
-const TYPES = ['duel', 'libre', 'qcm', 'qui'];
+const TYPES = ['duel', 'libre', 'nombre', 'qcm', 'qui', 'defi'], BARE = ['qui', 'nombre', 'defi'];
 const qCard = (l, q, i) => `<div class="card" data-l="${l}" data-i="${i}"><input type="text" data-f="text" maxlength="160" value="${esc(q.text)}" aria-label="Question">
-  ${q.type === 'libre' ? `<label>Aspect de sa vie<select data-f="tag">${Object.entries(TAG).map(([k, v]) => `<option value="${k}" ${q.tag === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label><p>Fausses réponses, au moins trois. Margot écrira la vraie.</p>` : ''}${q.type === 'qui' ? '' : `<div class="two">${Array.from({ length: q.type === 'duel' ? 2 : q.type === 'libre' ? 6 : 4 }, (_, k) => `<input type="text" data-o="${k}" maxlength="70" value="${esc(q.options[k] ?? '')}" aria-label="Choix ${k + 1}" placeholder="${q.type === 'libre' ? 'Fausse réponse' : 'Choix'} ${k + 1}">`).join('')}</div>`}
+  ${q.type === 'libre' ? `<label>Aspect de sa vie<select data-f="tag">${Object.entries(TAG).map(([k, v]) => `<option value="${k}" ${q.tag === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label><p>Fausses réponses, au moins trois. Margot écrira la vraie.</p>` : ''}${BARE.includes(q.type) ? '' : `<div class="two">${Array.from({ length: q.type === 'duel' ? 2 : q.type === 'libre' ? 6 : 4 }, (_, k) => `<input type="text" data-o="${k}" maxlength="70" value="${esc(q.options[k] ?? '')}" aria-label="Choix ${k + 1}" placeholder="${q.type === 'libre' ? 'Fausse réponse' : 'Choix'} ${k + 1}">`).join('')}</div>`}
   <div class="r"><button class="b sm" data-a="mv">${l === 'main' ? 'Mettre en réserve' : 'Mettre dans le jeu'}</button><button class="b sm" data-a="del">Supprimer</button></div></div>`;
 function draw() {
   const y = scrollY;
@@ -27,7 +27,7 @@ function draw() {
   ${cfg.photos.map((f, i) => `<div class="card" data-l="photos" data-i="${i}"><img data-ph="${f.id}" src="${shot(f.id, net.photo)}" alt="Photo ${i + 1}"><input type="text" data-f="text" maxlength="160" value="${esc(f.text)}" aria-label="Question">${[0, 1, 2, 3].map((k) => `<div class="r"><input type="radio" name="t${i}" data-tr="${k}" ${f.truth === k ? 'checked' : ''} aria-label="Bonne réponse"><input type="text" data-o="${k}" maxlength="70" value="${esc(f.options[k] ?? '')}" placeholder="Choix ${k + 1}"></div>`).join('')}<button class="lnk" data-a="del">Supprimer cette photo</button></div>`).join('')}
   <label class="b file"><span id="up">Ajouter des photos</span><input type="file" accept="image/*" multiple id="fi"></label>
   <label class="r" style="display:flex"><input type="checkbox" id="vp" ${cfg.vetPhotos ? 'checked' : ''}>Margot voit chaque photo avant les autres et peut la passer</label></section>
-  <section><h2>Questions du jeu</h2>${list('main')}</section>
+  <section><h2>Questions du jeu</h2><p>La manche « Qui a écrit ça ? » n’est pas ici : tes invités écrivent leurs souvenirs sur leur GSM.</p>${list('main')}</section>
   <section><h2>Questions de réserve</h2><p>Elles remplacent celles que Margot passe.</p>${list('reserve')}</section>
   <button class="b go save" id="sv">${dirty ? 'Enregistrer' : 'Enregistré'}</button>`;
   scrollTo(0, y);

@@ -54,3 +54,6 @@ body.hosting{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 #host .nx{position:fixed;z-index:5;left:max(18px,calc(50vw - 242px));right:max(18px,calc(50vw - 242px));bottom:calc(14px + env(safe-area-inset-bottom));width:auto;font-size:1.25rem;min-height:64px}
 #host .nx:disabled{opacity:1;background:var(--mur2);color:var(--cafe)}
 #dc{padding-left:1.2em;margin:6px 0;font-weight:600}#dc li{margin:4px 0}
+.mid.sm{min-height:0;padding:18px 0 0}.mid.sm .cup{width:110px}
+input.num{font-size:2rem;text-align:center;font-weight:800}
+.o .cup{width:56px;flex:none}.many .o .cup{width:38px}.duel .o .cup{width:64px}

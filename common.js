@@ -11,6 +11,9 @@ export const ROUND = {
   libre: { name: 'La vraie réponse', rule: 'Une seule réponse est de Margot. Les autres sont inventées.' },
   qcm: { name: 'Que va-t-elle répondre ?', rule: 'Margot a déjà répondu en secret. Mettez-vous à sa place.' },
   photo: { name: 'Photos souvenirs', rule: 'Regardez bien la photo, puis choisissez.' },
+  nombre: { name: 'Le plus proche', rule: 'Tapez un nombre. Le plus proche de celui de Margot gagne.' },
+  souvenir: { name: 'Qui a écrit ça ?', rule: 'L’un de vous a écrit ce souvenir. L’auteur gagne s’il vous trompe.' },
+  defi: { name: 'Le duel', rule: 'La TV tire deux joueurs au sort. Ils relèvent le défi, la salle vote.' },
   qui: { name: 'Qui de nous ?', rule: 'La réponse est dans la pièce. Margot a choisi l’un de vous.' },
 };
 

@@ -1,4 +1,4 @@
-import { $, esc, store, shot, ROUND, TAG, cup, N, randomCup, connect, put, fmt } from './common.js?v=3';
+import { $, esc, store, shot, ROUND, TAG, cup, N, randomCup, connect, put, fmt } from './common.js?v=4';
 
 const HOST = /antoine/.test(location.pathname);
 const key = HOST ? 'm30-antoine' : 'm30-joueur';
@@ -74,9 +74,11 @@ function screen() {
 let form = '';
 function keep(id, h) {
   const k = id + (id === 'join' ? !!door?.margotFree : '');
-  if (form === k && app._f) { const e = $('.err', app); if (e) e.textContent = err; return null; }
+  if (form === k && app._f) { const e = $('.err', app); if (e && !S?.me && !S?.isMargot) e.textContent = err; return null; }
   form = k; app._h = null; put(app, h); app._f = 1; return null;
 }
+const num = (id) => { const s = ($(id)?.value ?? '').replace(/\D/g, ''); return s === '' ? null : Math.min(9999999, Number(s)); };
+const said = (q) => (q.type === 'nombre' ? fmt(q.truth) : esc(q.options[q.truth]));
 const free = (h) => { form = ''; app._f = 0; return h; };
 
 const timebar = () => `<div class="bar"><i data-end="1"></i></div>`;
@@ -87,20 +89,30 @@ function player() {
   const pos = `${rank}${rank === 1 ? 'er' : 'e'}`;
   const head = `<div class="top">${cup(p.cup, fill(p))}<span>${esc(p.name)}</span><b>${fmt(p.score)} points</b></div>`;
   switch (S.phase) {
-    case 'lobby': return free(mid(`${cup(p.cup, .45)}<h2>${esc(p.name)}, ta tasse est prête</h2><p>Elle se remplira à chaque bonne réponse. Garde cette page ouverte.</p>`));
+    case 'lobby': return free(`<div class="mid sm">${cup(p.cup, .45)}<h2>${esc(p.name)}, ta tasse est prête</h2><p>Elle se remplira à chaque bonne réponse. Garde cette page ouverte.</p></div>`);
+    case 'scene': return free(`${head}${mid(q.duo.includes(p.id) ? `<h1>C’est à toi !</h1><p class="q">${esc(q.text)}</p><p>Contre ${esc(q.options[1 - q.duo.indexOf(p.id)])}</p>` : `<h2>Duel : ${esc(q.options[0])} contre ${esc(q.options[1])}</h2><p>Regarde bien, tu vas voter.</p>`)}`);
     case 'round': return free(`${head}${mid(`<h1>${ROUND[S.round.type].name}</h1><p>${ROUND[S.round.type].rule}</p>`)}`);
     case 'margot': return free(`${head}${mid('<h2>Margot réfléchit…</h2><p>La question arrive.</p>')}`);
     case 'open': {
+      if (q.duo?.includes(p.id)) return free(`${head}${mid('<h2>La salle vote…</h2><p>Croise les doigts.</p>')}`);
+      if (q.type === 'nombre') {
+        const v = S.mine ?? pick;
+        if (v != null) return free(`<div class="stack">${head}${timebar()}<p class="q">${esc(q.text)}</p><div class="gain" style="text-align:center">${fmt(v)}</div><p class="note">C’est envoyé. Regarde la TV.</p></div>`);
+        return keep('n' + q.id, `<div class="stack">${head}${timebar()}<p class="q">${esc(q.text)}</p><label>Ton nombre<input id="pn" class="num" type="text" inputmode="numeric" maxlength="7" autocomplete="off"></label><p class="err"></p><button class="b go" data-a="guess">Envoyer</button></div>`);
+      }
       const img = q.photo ? `<img class="photo" src="${shot(q.photo, net.photo)}" alt="Photo souvenir">` : '';
       if (q.type === 'photo' && p.host) return free(`${head}<div class="stack" style="margin-top:18px">${img}<p class="q">${esc(q.text)}</p><p class="note">Tu connais les réponses : cette manche se joue sans toi.</p></div>`);
       const my = S.mine ?? pick;
-      return free(`<div class="stack">${head}${timebar()}${img}<p class="q">${esc(q.text)}</p>${opts(q, (i) => my == null ? '' : i === my ? 'sel' : 'dim')}${my != null ? '<p class="note">C’est envoyé. Regarde la TV.</p>' : ''}</div>`);
+      return free(`<div class="stack">${head}${timebar()}${img}<p class="q">${q.type === 'souvenir' ? `« ${esc(q.text)} »` : q.type === 'defi' ? 'Qui remporte ce duel ?' : esc(q.text)}</p>${q.own ? '<p class="note">C’est ton souvenir. Vote quand même, pour brouiller les pistes.</p>' : ''}${opts(q, (i) => my == null ? '' : i === my ? 'sel' : 'dim')}${my != null ? '<p class="note">C’est envoyé. Regarde la TV.</p>' : ''}</div>`);
     }
     case 'reveal': {
       if (Date.now() < revealAt) return free(`${head}${mid('<h2>Regarde la TV…</h2>')}`);
       const g = q.gains[p.id], v = q.votes[p.id];
       if (q.type === 'photo' && p.host) return free(`${head}${mid(`<p>La réponse était</p><h2>${esc(q.options[q.truth])}</h2>`)}`);
-      return free(`${head}${mid(g ? `<p>Bien vu !</p><div class="gain">+${g}</div><p>Tu es ${pos}.</p>` : `<h2>${v == null ? 'Pas de réponse à temps' : 'Raté !'}</h2><p>${q.type === 'photo' ? 'La réponse était' : q.type === 'libre' ? 'Margot a répondu' : 'Margot a choisi'} « ${esc(q.options[q.truth])} ».</p>`)}`);
+      const plus = (t) => free(`${head}${mid(`<p>${t}</p>${g ? `<div class="gain">+${g}</div>` : ''}<p>Tu es ${pos}.</p>`)}`);
+      if (q.type === 'defi') return q.duo.includes(p.id) ? plus(q.truth < 0 ? 'Égalité !' : q.duo[q.truth] === p.id ? 'Tu gagnes le duel !' : 'Bien tenté !') : plus(q.truth < 0 ? 'Égalité !' : `${said(q)} gagne le duel.`);
+      if (q.own) return plus(g ? 'Tu les as bien eus.' : 'Ils t’ont tous reconnu.');
+      return free(`${head}${mid(g ? `<p>${q.type === 'nombre' ? `Margot a répondu ${said(q)}.` : 'Bien vu !'}</p><div class="gain">+${g}</div><p>Tu es ${pos}.</p>` : `<h2>${v == null ? 'Pas de réponse à temps' : 'Raté !'}</h2><p>${q.type === 'photo' ? 'La réponse était' : q.type === 'souvenir' ? 'C’était' : ['libre', 'nombre'].includes(q.type) ? 'Margot a répondu' : 'Margot a choisi'} « ${said(q)} ».</p>`)}`);
     }
     case 'scores': return free(mid(`${cup(p.cup, fill(p))}<h2>Tu es ${pos}</h2><p>${fmt(p.score)} points</p>`));
     case 'podium': return free(`<div class="stack">${head}<h1>${rank === 1 ? 'Tu gagnes !' : `Tu finis ${pos}`}</h1></div>`);
@@ -115,7 +127,7 @@ function margot() {
   const q = S.q;
   switch (S.phase) {
     case 'lobby': return free(mid(`${cup([5, 6, 0], .3)}<h1>Bon anniversaire Margot</h1><p>Tu verras chaque question avant tout le monde. Réponds, ou passe : personne ne le saura.</p><p class="note">Garde ton écran pour toi.</p>`));
-    case 'round': return free(mid(`<h1>${ROUND[S.round.type].name}</h1><p>${S.round.type === 'libre' ? 'Écris une vraie réponse, courte. Le jeu invente les autres et mélange le tout.' : S.round.type === 'photo' ? 'Des photos de toi arrivent. Courage.' : 'Réponds sincèrement, ils essaient de te deviner.'}</p>`));
+    case 'round': return free(mid(`<h1>${ROUND[S.round.type].name}</h1><p>${S.round.type === 'libre' ? 'Écris une vraie réponse, courte. Le jeu invente les autres et mélange le tout.' : S.round.type === 'photo' ? 'Des photos de toi arrivent. Courage.' : S.round.type === 'nombre' ? 'Réponds par un nombre. Compter, tu sais faire.' : S.round.type === 'souvenir' ? 'Tes amis ont écrit des souvenirs. Tu les lis en premier.' : S.round.type === 'defi' ? 'Tu vois chaque défi avant de le lancer.' : 'Réponds sincèrement, ils essaient de te deviner.'}</p>`));
     case 'margot': {
       if (q.type === 'libre') {
         if (fakes?.id !== q.id) fakes = { id: q.id, d: mix(q.decoys.length).slice(0, 3) };
@@ -124,14 +136,19 @@ function margot() {
           <div><p><b>Elle sera mélangée à ces réponses inventées :</b></p><ul id="dc">${fakeList()}</ul><button class="lnk" data-a="fakes">En proposer d’autres</button></div>
           <button class="b go" data-a="libre">Je valide ma réponse</button><button class="b" data-a="pass">Je passe cette question</button></div>`);
       }
-      const ph = q.type === 'photo';
-      return free(`<div class="stack"><p class="note">Toi seule vois cette question.</p>${q.photo ? `<img class="photo" src="${shot(q.photo, net.photo)}" alt="Photo souvenir">` : ''}<p class="q">${esc(q.text)}</p>
+      if (q.type === 'nombre') return keep('m' + q.id, `<div class="stack"><p class="note">Toi seule vois cette question.</p><p class="q">${esc(q.text)}</p><label>Ton nombre<input id="mn" class="num" type="text" inputmode="numeric" maxlength="7" autocomplete="off"></label><p class="err"></p><button class="b go" data-a="nombre">Je valide ma réponse</button><button class="b" data-a="pass">Je passe cette question</button></div>`);
+      const ph = ['photo', 'souvenir', 'defi'].includes(q.type);
+      return free(`<div class="stack"><p class="note">Toi seule vois cette question.</p>${q.photo ? `<img class="photo" src="${shot(q.photo, net.photo)}" alt="Photo souvenir">` : ''}<p class="q">${esc(q.text)}</p>${q.duo ? `<p>${esc(q.options[0])} contre ${esc(q.options[1])}</p>` : ''}
         ${ph ? '' : opts(q, (i) => pick == null ? '' : i === pick ? 'sel' : 'dim')}
-        <button class="b go" data-a="truth" ${!ph && pick == null || busy ? 'disabled' : ''}>${ph ? 'Montrer cette photo' : pick == null ? 'Choisis une réponse' : 'Je valide ma réponse'}</button>
+        <button class="b go" data-a="truth" ${!ph && pick == null || busy ? 'disabled' : ''}>${q.type === 'photo' ? 'Montrer cette photo' : q.type === 'souvenir' ? 'Montrer ce souvenir' : ph ? 'Lancer ce duel' : pick == null ? 'Choisis une réponse' : 'Je valide ma réponse'}</button>
         <button class="b" data-a="pass" ${busy ? 'disabled' : ''}>Je passe cette question</button></div>`);
     }
-    case 'open': return free(`<div class="stack">${timebar()}<h2>Ils essaient de deviner…</h2><p class="q">${esc(q.text)}</p>${q.truth != null ? `<p class="note">Ta réponse : ${esc(q.options[q.truth])}</p>` : ''}<p>Ne laisse rien paraître.</p></div>`);
+    case 'scene': return free(mid(`<h2>${esc(q.options[0])} contre ${esc(q.options[1])}</h2><p class="q">${esc(q.text)}</p><p>La salle votera juste après.</p>`));
+    case 'open': return free(['souvenir', 'defi'].includes(q.type) ? `<div class="stack">${timebar()}<h2>${q.type === 'defi' ? 'La salle vote…' : 'Et toi, tu as reconnu ?'}</h2>${q.type === 'defi' ? '' : `<p class="q">« ${esc(q.text)} »</p>`}</div>` : `<div class="stack">${timebar()}<h2>Ils essaient de deviner…</h2><p class="q">${esc(q.text)}</p>${q.truth != null ? `<p class="note">Ta réponse : ${said(q)}</p>` : ''}<p>Ne laisse rien paraître.</p></div>`);
     case 'reveal': {
+      if (Date.now() >= revealAt && q.type === 'defi') return free(mid(`<h2>${q.truth < 0 ? 'Égalité !' : `${said(q)} gagne le duel`}</h2>`));
+      if (Date.now() >= revealAt && q.type === 'souvenir') return free(mid(`<p>C’était</p><h2>${said(q)}</h2><p>À vous deux de raconter la suite.</p>`));
+      if (Date.now() >= revealAt && q.type === 'nombre') return free(mid(`<h2>${Object.values(q.votes).includes(q.truth) ? 'Quelqu’un a trouvé le nombre exact !' : 'Personne n’a le nombre exact'}</h2><p>Vérifiez ensemble, si vous osez.</p>`));
       const n = Object.keys(q.gains).length;
       return free(mid(Date.now() < revealAt ? '<h2>Regarde la TV…</h2>' : `<h2>${n === 0 ? 'Personne n’a trouvé' : n === 1 ? 'Une seule personne a trouvé' : `${n} personnes ont trouvé`}</h2><p>À toi de raconter l’histoire derrière.</p>`));
     }
@@ -143,6 +160,15 @@ function margot() {
 
 /* ---------- Mots doux ---------- */
 function drawWrite() {
+  const mem = !!(S?.me && S.memOpen && ['lobby', 'scores'].includes(S.phase)), box = $('#mem');
+  box.hidden = !mem;
+  if (mem) {
+    if (!box._init) {
+      box._init = 1;
+      box.innerHTML = `<div class="stack" style="margin-top:22px"><h2>Un souvenir avec Margot</h2><p>Écris-le maintenant : plus tard, la TV l’affichera sans ton nom et les autres devineront. Plus tu les trompes, plus tu gagnes.</p><label>Ton souvenir<textarea id="mm" maxlength="160" placeholder="Évite ton prénom et les indices trop faciles"></textarea></label><p class="note" id="mo" hidden></p><button class="b" data-a="memory">Enregistrer mon souvenir</button></div>`;
+    }
+    if (box._v !== S.mem) { if (!$('#mm').value.trim()) $('#mm').value = S.mem; box._v = S.mem; $('#mo').hidden = !S.mem; $('#mo').textContent = 'C’est enregistré. Tu peux encore le modifier.'; }
+  }
   const show = !!(S?.me && ['podium', 'mots'].includes(S.phase));
   if (write.hidden === !show && (!show || write._n === S.sent)) return;
   if (show && !write._init) {
@@ -158,20 +184,21 @@ function drawHost() {
   if (!S?.isHost) return put(host, '');
   const open = new Set([...host.querySelectorAll('details[open]')].map((d) => d.dataset.k));
   const ph = S.phase, n = S.players.length;
-  const lab = { lobby: 'Lancer la partie', round: 'Première question', open: 'Révéler maintenant', reveal: 'Suite', scores: 'Manche suivante', podium: 'Passer aux mots doux' }[ph];
+  const lab = { lobby: 'Lancer la partie', round: 'Première question', scene: 'Ouvrir le vote', open: 'Révéler maintenant', reveal: 'Suite', scores: 'Manche suivante', podium: 'Passer aux mots doux' }[ph];
   const wait = ph === 'lobby' && (!S.margot.here || n < 2);
   put(host, `<div class="stack"><h2>Télécommande</h2>
     ${S.round && !['podium', 'mots'].includes(ph) ? `<p>Manche ${S.round.n} sur ${S.round.of}, question ${S.round.q} sur ${S.round.total}</p>` : ''}
     ${wait ? `<p class="note">${S.margot.here ? '' : 'Margot doit encore se connecter. '}${n < 2 ? 'Il faut au moins deux joueurs.' : ''}</p>` : ''}
     ${ph === 'margot' ? `<p class="note">${S.margot.on ? 'Margot choisit sa réponse sur son GSM.' : 'Le GSM de Margot est déconnecté. Elle doit rouvrir la page.'}</p>` : ''}
-    ${ph === 'open' ? `<p>${S.players.filter((p) => p.done).length} réponses sur ${S.players.filter((p) => p.on && !(p.host && S.q.type === 'photo')).length}</p>` : ''}
+    ${ph === 'open' ? `<p>${S.players.filter((p) => p.done).length} réponses sur ${S.players.filter((p) => p.on && !(p.host && S.q.type === 'photo') && !S.q.duo?.includes(p.id)).length}</p>` : ''}
     ${lab ? `<button class="b go nx" data-a="next" ${wait ? 'disabled' : ''}>${lab}</button>` : ''}
-    ${['margot', 'open'].includes(ph) ? '<button class="b" data-a="skip">Sauter cette question</button>' : ''}
+    ${ph === 'scene' ? '<p class="note">Laisse-les faire le défi, puis ouvre le vote.</p><button class="b" data-a="redraw">Tirer deux autres joueurs</button>' : ''}
+    ${['margot', 'scene', 'open'].includes(ph) ? '<button class="b" data-a="skip">Sauter cette question</button>' : ''}
     ${S.pending.length ? `<h2>Mots à valider</h2>${S.pending.map((w) => `<div class="w">${esc(w.text)}<b>${esc(w.name)}</b></div><div class="row"><button class="b sm go" data-a="ok" data-id="${w.id}">Afficher sur la TV</button><button class="b sm" data-a="no" data-id="${w.id}">Refuser</button></div>`).join('')}` : ''}
     <details data-k="j" ${open.has('j') ? 'open' : ''}><summary>Joueurs et scores (${n})</summary><div class="stack">${S.players.map((p) => `<div class="row"><span><i class="dot ${p.on ? '' : 'off'}"></i>${esc(p.name)}, ${fmt(p.score)}</span><button class="b sm" data-a="minus" data-id="${p.id}" aria-label="Retirer 50 points">−50</button><button class="b sm" data-a="plus" data-id="${p.id}" aria-label="Ajouter 50 points">+50</button><button class="b sm" data-a="kick" data-id="${p.id}">${armed === 'k' + p.id ? 'Sûr ?' : 'Retirer'}</button></div>`).join('')}</div></details>
     <details data-k="r" ${open.has('r') ? 'open' : ''}><summary>Réglages</summary><div class="stack"><p>Code de la partie : <b>${esc(S.code)}</b></p>
       <button class="b" data-a="free">${armed === 'free' ? 'Appuie encore pour confirmer' : 'Libérer la place de Margot'}</button>
-      <button class="b" data-a="reset">${armed === 'reset' ? 'Tout effacer ? Appuie encore' : 'Nouvelle partie (efface joueurs, scores et mots)'}</button><a href="./prepa.html">Préparer les questions et les photos</a></div></details></div>`);
+      <button class="b" data-a="reset">${armed === 'reset' ? 'Tout effacer ? Appuie encore' : 'Nouvelle partie (efface joueurs, scores, souvenirs et mots)'}</button><a href="./prepa.html">Préparer les questions et les photos</a></div></details></div>`);
 }
 
 /* ---------- Actions ---------- */
@@ -196,6 +223,9 @@ document.addEventListener('click', (e) => {
     margot() { join({ margot: true }); },
     fakes() { const n = S.q.decoys.length, rest = mix(n).filter((i) => !fakes.d.includes(i)); fakes.d = [...rest, ...mix(n).filter((i) => !rest.includes(i))].slice(0, 3); $('#dc').innerHTML = fakeList(); },
     libre() { const t = $('#mt').value.trim(); if (!t) { $('.err', app).textContent = 'Écris ta réponse, ou passe la question.'; return $('#mt').focus(); } if (!net.send({ t: 'truth', q: S.q.id, text: t, d: fakes.d })) $('.err', app).textContent = 'Connexion en cours, réessaie dans un instant.'; },
+    nombre() { const v = num('#mn'); if (v == null) return void ($('.err', app).textContent = 'Tape un nombre, ou passe la question.'); if (!net.send({ t: 'truth', q: S.q.id, c: v })) $('.err', app).textContent = 'Connexion en cours, réessaie dans un instant.'; },
+    guess() { const v = num('#pn'); if (v == null) return void ($('.err', app).textContent = 'Tape un nombre.'); if (net.send({ t: 'answer', q: S.q.id, c: v })) { pick = v; draw(); } else $('.err', app).textContent = 'Connexion en cours, réessaie dans un instant.'; },
+    memory() { const v = $('#mm').value.trim(); if (!net.send({ t: 'memory', text: v })) { $('#mo').hidden = false; $('#mo').textContent = 'Connexion en cours, réessaie dans un instant.'; } }, redraw() { net.send({ t: 'redraw' }); },
     truth() { busy = true; net.send({ t: 'truth', q: S.q.id, c: pick }); draw(); },
     pass() { busy = true; net.send({ t: 'truth', q: S.q.id, pass: true }); draw(); },
     word() { const t = $('#wt'); if (t.value.trim() && net.send({ t: 'word', text: t.value })) t.value = ''; },
@@ -205,7 +235,7 @@ document.addEventListener('click', (e) => {
     ok() { net.send({ t: 'okWord', id, ok: true }); }, no() { net.send({ t: 'okWord', id }); },
   })[a]?.();
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.target.blur(); if (e.target.id !== 'mt') $('.b.go', app)?.click(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.target.blur(); if (!['mt', 'mn'].includes(e.target.id)) $('.b.go', app)?.click(); } });
 draw();
 (function tick() {
   if (S?.phase === 'open') { const i = $('[data-end]'); if (i) i.style.transform = `scaleX(${Math.max(0, Math.min(1, (S.q.end - Date.now()) / S.q.total))})`; }
@@ -215,4 +245,4 @@ draw();
 let lock; const wake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
 document.addEventListener('click', wake, { once: true });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && lock) wake(); });
-document.addEventListener('input', (e) => { if (e.target.id === 'mt') $('.err', app).textContent = ''; });
+document.addEventListener('input', (e) => { if (['mt', 'mn', 'pn'].includes(e.target.id)) $('.err', app).textContent = ''; });

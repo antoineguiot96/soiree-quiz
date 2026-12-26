@@ -1,8 +1,8 @@
-import { $, esc, ROUND, TAG, cup, put, fmt, shots, shot } from './common.js?v=3';
+import { $, esc, ROUND, TAG, cup, put, fmt, shots, shot } from './common.js?v=4';
 import qrcode from './qrcode.mjs';
-import { attach, listen, room, hostCode, secret, getPhoto } from './hub.js?v=3';
+import { attach, listen, room, hostCode, secret, getPhoto } from './hub.js?v=4';
 const tv = $('#tv'), gate = $('#gate');
-let S = null, net = null, key = '', shown = false, wi = 0, wT = 0, lastTick = 0, seen = new Set(), t1;
+let S = null, net = null, key = '', shown = false, wi = 0, wT = 0, lastTick = 0, board = false, t2, seen = new Set(), t1;
 
 /* ---------- Sons ---------- */
 let ac;
@@ -13,6 +13,7 @@ const beep = (f, t = 0, d = .18, type = 'triangle', g = .16) => {
 const snd = {
   join: () => { beep(660); beep(990, .09); }, go: () => [392, 523, 659].forEach((f, i) => beep(f, i * .1)), tick: () => beep(880, 0, .07, 'square', .05),
   drum: () => { for (let i = 0; i < 22; i++) beep(110 + i * 3, i * .13, .1, 'sine', .22); }, ok: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, i * .11, .35)),
+  move: () => [440, 554, 659, 880].forEach((f, i) => beep(f, i * .09, .16)),
   round: () => [330, 415, 494, 659].forEach((f, i) => beep(f, i * .14, .4)), win: () => [523, 523, 523, 698, 880, 784, 880, 1047].forEach((f, i) => beep(f, i * .16, .5)),
 };
 
@@ -37,14 +38,15 @@ async function load(id) { if (shots.has(id) || busy.has(id)) return; busy.add(id
 function on(m) {
   if (m.t !== 'state' || !m.isTv) return;
   if (m.q?.left != null) m.q.end = Date.now() + m.q.left;
-  const k = m.phase + (m.q?.id ?? '') + (m.phase === 'margot' ? m.round?.q : ''), first = !S;
+  const k = m.phase + (m.q?.id ?? '') + (m.phase === 'margot' ? m.round?.q : m.phase === 'scene' ? m.q.duo.join() : ''), first = !S;
   if (m.phase === 'lobby') for (const p of m.players) if (!seen.has(p.id)) { seen.add(p.id); if (!first) snd.join(); }
   S = m;
   if (k !== key) {
-    key = k; clearTimeout(t1); shown = true;
+    key = k; clearTimeout(t1); clearTimeout(t2); shown = true; board = false;
     if (m.phase === 'reveal') { if (!first) { shown = false; snd.drum(); t1 = setTimeout(() => { shown = true; if (Object.keys(S.q.gains).length) snd.ok(); else { beep(220, 0, .4); beep(165, .2, .6); } draw(); }, 3000); } }
+    if (m.phase === 'reveal') t2 = setTimeout(() => { board = true; draw(); }, first ? 0 : 9000);
     if (m.phase === 'open') snd.go();
-    if (m.phase === 'round') snd.round();
+    if (m.phase === 'round' || m.phase === 'scene') snd.round();
     if (m.phase === 'podium') { snd.win(); confetti(); }
     if (m.phase === 'mots') wT = Date.now();
     m.preload.forEach((id) => { load(id); });
@@ -59,33 +61,65 @@ const who = (p, cls = '', extra = '') => `<div class="who ${cls}">${cup(p.cup, S
 
 function draw() {
   document.body.className = [S.phase === 'lobby' || ['scores', 'podium', 'mots'].includes(S.phase) ? '' : S.round?.type, document.body.classList.contains('offline') ? 'offline' : ''].join(' ');
-  put(tv, view());
+  if (put(tv, view()) && $('.board')) play();
+}
+/* ---------- Classement : part des anciens scores, puis tout bouge tout seul ---------- */
+const byScore = (f) => (a, b) => f(b) - f(a) || a.name.localeCompare(b.name);
+function boardView() {
+  const g = (p) => S.q.gains[p.id] ?? 0, was = (p) => Math.max(0, p.score - g(p)), n = S.players.length;
+  const before = [...S.players].sort(byScore(was)), now = [...S.players].sort(byScore((p) => p.score));
+  const cols = n > 10 ? 2 : 1, per = Math.max(5, Math.ceil(n / cols)), h = Math.min(6.4, 42 / per), top = Math.max(1, now[0]?.score);
+  const at = (i) => `translate(${Math.floor(i / per) * 47.4}rem,${(i % per) * h}rem)`;
+  const lead = now[0], title = !lead?.score ? 'Le classement' : before[0] !== lead ? `${esc(lead.name)} prend la tête !` : `${esc(lead.name)} mène toujours`;
+  return `<h1 class="bt">${title}</h1><div class="board c${cols}" style="--h:${h}rem">${S.players.map((p) => { const a = before.indexOf(p), b = now.indexOf(p); return `<div class="rk ${b === 0 ? 'first' : ''}" style="transform:${at(a)}" data-go="${at(b)}" data-a="${was(p)}" data-b="${p.score}" data-w="${p.score / top}" data-r="${b + 1}"><i style="transform:scaleX(${was(p) / top})"></i><em>${a + 1}</em>${cup(p.cup, fill(p))}<span>${esc(p.name)}</span><u>${a > b ? `▲ ${a - b}` : a < b ? `▼ ${b - a}` : ''}</u><s>${g(p) ? `+${g(p)}` : ''}</s><b>${fmt(was(p))}</b></div>`; }).join('')}</div>`;
+}
+function play() {
+  const rows = [...document.querySelectorAll('.rk')];
+  setTimeout(() => {
+    if (!rows[0]?.isConnected) return;
+    snd.move();
+    for (const r of rows) { r.classList.add('on'); r.style.transform = r.dataset.go; $('i', r).style.transform = `scaleX(${r.dataset.w})`; $('em', r).textContent = r.dataset.r; }
+    const t0 = performance.now();
+    (function up(t) {
+      const k = Math.min(1, Math.max(0, (t - t0) / 1300)), e = 1 - (1 - k) ** 3;
+      for (const r of rows) $('b', r).textContent = fmt(Math.round(+r.dataset.a + (r.dataset.b - r.dataset.a) * e));
+      if (k < 1) requestAnimationFrame(up);
+    })(t0);
+  }, 900);
 }
 const rowsOf = (l, n) => { const r = []; for (let i = 0; i < Math.max(1, l.length); i += n) r.push(l.slice(i, i + n)); return r; };
 function view() {
   const q = S.q;
+  const vote = q?.type === 'defi' && S.phase !== 'scene', shelf = q?.duo ? S.players.filter((p) => !q.duo.includes(p.id)) : S.players;
   const head = S.round ? `<div class="head"><span>${ROUND[S.round.type].name}${q?.tag ? ` : ${TAG[q.tag].toLowerCase()}` : ''}</span><span>Question ${S.round.q} sur ${S.round.total}</span></div>` : '';
   switch (S.phase) {
     case 'lobby': {
       const w = S.wifi.ssid, e = (s) => s.replace(/([\\;,:"])/g, '\\$1');
       const link = `${here}#c=${S.code}&k=${secret}`;
       return `<div class="lobby ${w ? 'two' : ''}"><div class="qrs">${w ? `<div class="qr">${qr(`WIFI:T:${S.wifi.pass ? 'WPA' : 'nopass'};S:${e(w)};P:${e(S.wifi.pass)};;`)}1. Rejoignez le wifi<small>${esc(w)}</small></div>` : ''}<div class="qr">${qr(link)}${w ? '2. ' : ''}Ouvrez le jeu<small>Code de la partie : ${esc(S.code)}</small></div></div>
-        <div><h1>Les 30 ans de Margot</h1><p style="font-size:2.6rem;margin-top:1.6rem">${S.margot.here ? 'Margot est là.' : 'On attend Margot.'} ${S.players.length ? `${S.players.length} ${S.players.length > 1 ? 'tasses posées' : 'tasse posée'} sur l’étagère.` : 'Scannez, choisissez votre tasse et posez-la sur l’étagère.'}</p></div></div>
+        <div><h1>Les 30 ans de Margot</h1><p style="font-size:2.6rem;margin-top:1.6rem">${S.margot.here ? 'Margot est là.' : 'On attend Margot.'} ${S.players.length ? `${S.players.length} ${S.players.length > 1 ? 'tasses posées' : 'tasse posée'} sur l’étagère.` : 'Scannez, choisissez votre tasse et posez-la sur l’étagère.'}</p>${S.memN != null && S.players.length ? `<p style="font-size:2rem;margin-top:1rem">${S.memN ? `${S.memN} ${S.memN > 1 ? 'souvenirs écrits' : 'souvenir écrit'} en secret. ` : ''}Écrivez le vôtre sur votre GSM.</p>` : ''}</div></div>
         <div class="rank lob">${rowsOf(S.players, S.players.length > 20 ? 14 : 10).map((r) => `<div class="shelf ${S.players.length > 20 ? 'n14' : 'r7'}">${r.map((p) => who(p, p.on ? '' : 'off')).join('')}</div>`).join('')}</div>`;
     }
     case 'round': return `<div class="head"><span>Manche ${S.round.n} sur ${S.round.of}</span></div><div class="center"><h1 class="big">${ROUND[S.round.type].name}</h1><p>${ROUND[S.round.type].rule}</p></div>`;
     case 'margot': return `${head}<div class="center"><svg class="steam" viewBox="0 0 120 90"><path d="M25 80q-14-18 0-36t0-34"/><path d="M60 80q-14-18 0-36t0-34"/><path d="M95 80q-14-18 0-36t0-34"/></svg>${cup([5, 6, 0], .3)}<h1>Margot réfléchit…</h1></div>`;
+    case 'scene': return `${head}<p class="q">${esc(q.text)}</p><div class="versus">${q.options.map((o, i) => `<div>${cup(q.cups[i], .5)}<b>${esc(o)}</b></div>`).join('<i>contre</i>')}</div>`;
     case 'open': case 'reveal': {
+      if (S.phase === 'reveal' && board) return boardView();
       const rev = S.phase === 'reveal', win = S.players.filter((p) => q.gains?.[p.id]);
+      if (q.type === 'nombre') {
+        const l = rev ? S.players.filter((p) => q.votes[p.id] != null).sort((a, b) => Math.abs(q.votes[a.id] - q.truth) - Math.abs(q.votes[b.id] - q.truth)) : [];
+        return `${head}<p class="q">${esc(q.text)}</p>${rev && shown ? `<div class="nb"><strong>${fmt(q.truth)}</strong><div class="gs">${l.slice(0, 18).map((p) => `<div class="g1 ${q.gains[p.id] ? 'won' : ''}">${cup(p.cup)}<span>${esc(p.name)}<b>${fmt(q.votes[p.id])}</b></span></div>`).join('')}</div></div>` : `<div class="center"><p class="say">${rev ? 'Et Margot a répondu…' : 'Tapez votre nombre sur votre GSM.'}</p></div>`}
+          ${rev ? '' : `<div class="shelf ${size()} t"><i class="plank"></i>${S.players.map((p) => who(p, p.done ? 'done' : 'wait')).join('')}</div>`}`;
+      }
       const ops = q.options.map((o, i) => {
         const vs = rev ? S.players.filter((p) => q.votes[p.id] === i) : [];
-        const c = rev && shown ? (i === q.truth ? 'ok' : 'no') : '';
+        const c = rev && shown ? (i === q.truth || (vote && q.truth < 0) ? 'ok' : 'no') : '';
         return q.type === 'qui' ? `<div class="op ${c}">${cup(q.cups[i])}<span>${esc(o)}</span>${vs.length ? `<em>${vs.length}</em>` : ''}</div>`
-          : `<div class="op ${c}"><span>${esc(o)}</span>${rev ? `<div class="vs ${vs.length > 9 ? 'xs' : ''}">${vs.map((p, k) => cup(p.cup).replace('class="cup"', `class="cup" style="animation-delay:${k * .08}s"`)).join('')}</div>` : ''}</div>`;
+          : `<div class="op ${c}">${q.cups ? `<div class="nm">${cup(q.cups[i])}<span>${esc(o)}</span></div>` : `<span>${esc(o)}</span>`}${rev ? `<div class="vs ${vs.length > 9 ? 'xs' : ''}">${vs.map((p, k) => cup(p.cup).replace('class="cup"', `class="cup" style="animation-delay:${k * .08}s"`)).join('')}</div>` : ''}</div>`;
       }).join('');
-      const say = !rev ? '' : !shown ? (q.type === 'photo' ? 'Et la réponse est…' : 'Et Margot a répondu…') : !win.length ? 'Personne n’a trouvé !' : win.length > 6 ? `${win.length} bonnes réponses` : `Bien vu, ${win.map((p) => esc(p.name)).join(', ').replace(/, ([^,]*)$/, ' et $1')}`;
-      return `${head}<p class="q ${q.type}">${esc(q.text)}</p><div class="body">${q.photo ? `<img src="${shot(q.photo, load)}" alt="">` : ''}<div class="ops ${q.type} ${q.options.length > 15 ? 'lots' : ''}">${ops}</div></div><p class="say">${say}</p>
-        <div class="shelf ${size()} ${rev ? '' : 't'}">${rev ? '' : '<i class="plank"></i>'}${S.players.map((p) => who(p, rev ? (shown && q.gains[p.id] ? 'done' : shown ? 'wait' : '') : p.done ? 'done' : 'wait')).join('')}</div>`;
+      const say = !rev ? '' : !shown ? (q.type === 'photo' ? 'Et la réponse est…' : vote ? 'Et la salle a choisi…' : q.type === 'souvenir' ? 'C’était…' : 'Et Margot a répondu…') : vote ? (q.truth < 0 ? 'Égalité parfaite !' : `${esc(q.options[q.truth])} gagne le duel`) : q.type === 'souvenir' && !win.some((p) => p.name !== q.options[q.truth]) ? `${esc(q.options[q.truth])} a trompé tout le monde` : !win.length ? 'Personne n’a trouvé !' : win.length > 6 ? `${win.length} bonnes réponses` : `Bien vu, ${win.filter((p) => q.type !== 'souvenir' || p.name !== q.options[q.truth]).map((p) => esc(p.name)).join(', ').replace(/, ([^,]*)$/, ' et $1')}`;
+      return `${head}<p class="q ${q.type}">${esc(q.text)}</p><div class="body">${q.photo ? `<img src="${shot(q.photo, load)}" alt="">` : ''}<div class="ops ${vote ? 'duel' : q.type} ${q.options.length > 15 ? 'lots' : ''}">${ops}</div></div><p class="say">${say}</p>
+        <div class="shelf ${size()} ${rev ? '' : 't'}">${rev ? '' : '<i class="plank"></i>'}${shelf.map((p) => who(p, rev ? (shown && q.gains[p.id] ? 'done' : shown ? 'wait' : '') : p.done ? 'done' : 'wait')).join('')}</div>`;
     }
     case 'scores': {
       const l = [...S.players].sort((a, b) => b.score - a.score), per = l.length > 12 ? 10 : 6, rows = [];

@@ -1,6 +1,8 @@
 // Questions de départ. Antoine peut tout modifier dans la page de préparation.
 const duel = (text, a, b) => ({ type: 'duel', text, options: [a, b] });
 const qui = (text) => ({ type: 'qui', text, options: [] });
+const nombre = (text) => ({ type: 'nombre', text, options: [] });
+const defi = (text) => ({ type: 'defi', text, options: [] });
 // Question ouverte : Margot écrit sa réponse, « options » contient les fausses réponses.
 const libre = (tag, text, ...options) => ({ type: 'libre', tag, text, options });
 
@@ -28,6 +30,16 @@ export const main = [
   qui('Qui connaît le dossier le plus gênant sur elle ?'),
   qui('Qui finit toujours la soirée spritz en dernier ?'),
   qui('À qui confierait-elle son plus gros secret ?'),
+
+  nombre('Combien de tasses y a-t-il chez elle ?'),
+  nombre('Combien de cafés boit-elle en une semaine ?'),
+  nombre('Combien de livres a-t-elle lus cette année ?'),
+  nombre('Combien de photos y a-t-il dans son GSM ?'),
+  nombre('À quel âge a-t-elle bu son premier café ?'),
+
+  defi('Imiter Margot qui annonce : « Minous, j’ai une idée ! »'),
+  defi('Vendre un paquet de poivrons à Margot, qui les déteste. Vingt secondes chacun.'),
+  defi('Mimer Margot avant son premier café du matin.'),
 ];
 
 export const reserve = [
@@ -53,6 +65,14 @@ export const reserve = [
   qui('Avec qui ouvrirait-elle un café ?'),
   qui('Qui deviendrait le héros de son roman ?'),
   qui('Qui l’a le plus surprise à la première rencontre ?'),
+
+  nombre('Combien de paires de chaussures a-t-elle ?'),
+  nombre('Combien de pays a-t-elle visités ?'),
+  nombre('Combien d’alarmes sont enregistrées dans son GSM ?'),
+
+  defi('Raconter une romantasy inventée, en vingt secondes, avec un dragon.'),
+  defi('Faire un compliment à Margot sans rire, pendant que l’autre essaie de vous faire rire.'),
+  defi('Danser dix secondes comme Margot en fin de soirée.'),
 ];
 
 // Textes de la première version : retirés d'une préparation déjà enregistrée, les ajouts d'Antoine restent.
